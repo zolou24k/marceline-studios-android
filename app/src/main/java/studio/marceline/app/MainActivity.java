@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
         root.addView(button("+ Add an idea", this::addIdea));
         root.addView(button("View idea desk", this::showIdeas));
         root.addView(button("Creator assist • BMO", this::creatorAssist));
+        root.addView(button("40-video launch tracker", this::launchTracker));
         root.addView(button("Connect to BMO shared brain", this::bmoSettings));
         root.addView(label(bmo.isConfigured() ? "BMO endpoint saved • connection not yet verified" : "BMO shared brain: not configured",13,muted,false));
         root.addView(card("RESEARCH & TRENDS","Marceline can call the future BMO shared research/creator service once its backend endpoint is deployed."));
@@ -91,6 +92,24 @@ public class MainActivity extends Activity {
             }
         }).start();
     }
+
+    private void launchTracker() {
+        int yt=getSharedPreferences("studio",MODE_PRIVATE).getInt("youtube_done",0);
+        int fb=getSharedPreferences("studio",MODE_PRIVATE).getInt("facebook_done",0);
+        LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(18,8,18,0);
+        TextView note=label("Track completed launch videos. Facebook is reserved for finance/money/banking education. Character/likeness remains locked until the 40-video view milestone and your approved 360-degree reference.",13,muted,false);
+        EditText y=new EditText(this); y.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); y.setHint("YouTube completed (0–20)"); y.setText(String.valueOf(yt)); y.setTextColor(text);
+        EditText f=new EditText(this); f.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); f.setHint("Facebook completed (0–20)"); f.setText(String.valueOf(fb)); f.setTextColor(text);
+        box.addView(note); box.addView(y); box.addView(f);
+        new AlertDialog.Builder(this).setTitle("40-video launch tracker").setView(box)
+            .setNegativeButton("Cancel",null).setPositiveButton("Save progress",(d,w)->{
+                int yc=parseCount(y.getText().toString()), fc=parseCount(f.getText().toString());
+                getSharedPreferences("studio",MODE_PRIVATE).edit().putInt("youtube_done",yc).putInt("facebook_done",fc).apply();
+                Toast.makeText(this,"Progress saved: "+yc+"/20 YouTube, "+fc+"/20 Facebook",Toast.LENGTH_LONG).show(); buildDashboard();
+            }).show();
+    }
+
+    private int parseCount(String value) { try { return Math.max(0,Math.min(20,Integer.parseInt(value.trim()))); } catch(Exception e) { return 0; } }
 
     private void creatorAssist() {
         if(!bmo.isConfigured()) {
