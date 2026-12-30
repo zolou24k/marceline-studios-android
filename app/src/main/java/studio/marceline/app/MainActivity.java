@@ -16,7 +16,8 @@ import java.util.ArrayList;
 
 public class MainActivity extends Activity {
     private final int bg = Color.rgb(16,16,24), panel = Color.rgb(29,27,40), text = Color.rgb(244,240,250), muted = Color.rgb(174,165,190), accent = Color.rgb(183,140,255);
-    private final ArrayList<String> ideaList = new ArrayList<>();\n    private final ArrayList<String> queueList = new ArrayList<>();
+    private final ArrayList<String> ideaList = new ArrayList<>();
+    private final ArrayList<String> queueList = new ArrayList<>();
     private LinearLayout root;
     private BmoSharedBrainClient bmo;
 
@@ -50,7 +51,9 @@ public class MainActivity extends Activity {
         root.addView(button("+ Add an idea", this::addIdea));
         root.addView(button("View idea desk", this::showIdeas));
         root.addView(button("Creator assist • BMO", this::creatorAssist));
-        root.addView(button("40-video launch tracker", this::launchTracker));\n        root.addView(button("Production queue", this::showQueue));\n        root.addView(button("+ Queue a production task", this::addQueueTask));
+        root.addView(button("40-video launch tracker", this::launchTracker));
+        root.addView(button("Channel performance • Views & growth", this::channelPerformance));
+        root.addView(button("Production queue", this::showQueue));\n        root.addView(button("+ Queue a production task", this::addQueueTask));
         root.addView(button("Connect to BMO shared brain", this::bmoSettings));
         root.addView(label(bmo.isConfigured() ? "BMO endpoint saved • connection not yet verified" : "BMO shared brain: not configured",13,muted,false));
         root.addView(channelSummaryCard());
