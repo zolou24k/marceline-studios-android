@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
     }
 
     private void saveIdeas() {
-        getSharedPreferences("studio",MODE_PRIVATE).edit().putString("ideas",String.join("\\n",ideaList)).apply();
+        getSharedPreferences("studio",MODE_PRIVATE).edit().putString("ideas",String.join("\n",ideaList)).apply();
     }
 
     private void addIdea() {
