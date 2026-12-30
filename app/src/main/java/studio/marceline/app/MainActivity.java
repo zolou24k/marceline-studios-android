@@ -48,6 +48,7 @@ public class MainActivity extends Activity {
         root.addView(label("Independent studio • Android 0.2.0",14,muted,false));
         root.addView(button("+ Add an idea", this::addIdea));
         root.addView(button("View idea desk", this::showIdeas));
+        root.addView(button("Creator assist • BMO", this::creatorAssist));
         root.addView(button("Connect to BMO shared brain", this::bmoSettings));
         root.addView(label(bmo.isConfigured() ? "BMO endpoint saved • connection not yet verified" : "BMO shared brain: not configured",13,muted,false));
         root.addView(card("RESEARCH & TRENDS","Marceline can call the future BMO shared research/creator service once its backend endpoint is deployed."));
@@ -91,7 +92,7 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void loadIdeas() {
+    private void creatorAssist() {\n        if(!bmo.isConfigured()) {\n            new AlertDialog.Builder(this).setTitle("Creator assist unavailable")\n                .setMessage("Configure the BMO shared HTTPS service first. The endpoint must implement /v1/creator/assist; no live service is currently verified.")\n                .setPositiveButton("Configure", (d,w)->bmoSettings()).setNegativeButton("Close",null).show();\n            return;\n        }\n        EditText prompt = new EditText(this); prompt.setMinLines(4); prompt.setGravity(android.view.Gravity.TOP);\n        prompt.setHint("Ask for an original video concept, hook, outline, or script draft…"); prompt.setTextColor(text); prompt.setHintTextColor(muted);\n        new AlertDialog.Builder(this).setTitle("Creator assist prompt").setView(prompt)\n            .setNegativeButton("Cancel",null).setPositiveButton("Send to BMO", (d,w)->{\n                String request=prompt.getText().toString().trim(); if(request.isEmpty()) return;\n                Toast.makeText(this,"Sending creator request…",Toast.LENGTH_SHORT).show();\n                new Thread(()->{\n                    try { String answer=bmo.askCreatorBrain("creator_assist",request);\n                        runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Creator assist result").setMessage(answer).setPositiveButton("OK",null).show());\n                    } catch(Exception e) { String msg=e.getMessage()==null?"Request failed":e.getMessage();\n                        runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Creator assist failed").setMessage(msg).setPositiveButton("OK",null).show()); }\n                }).start();\n            }).show();\n    }\n\n    private void loadIdeas() {
         String saved=getSharedPreferences("studio",MODE_PRIVATE).getString("ideas","");
         if(!saved.isEmpty()) for(String item:saved.split("\\n")) if(!item.trim().isEmpty()) ideaList.add(item);
     }
