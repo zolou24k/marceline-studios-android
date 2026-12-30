@@ -95,13 +95,11 @@ public class MainActivity extends Activity {
 
     private void loadQueue() {
         String saved=getSharedPreferences("studio",MODE_PRIVATE).getString("queue","");
-        if(!saved.isEmpty()) for(String item:saved.split("\\\
-")) if(!item.trim().isEmpty()) queueList.add(item);
+        if(!saved.isEmpty()) for(String item:saved.split("\\|~\\|")) if(!item.trim().isEmpty()) queueList.add(item);
     }
 
     private void saveQueue() {
-        getSharedPreferences("studio",MODE_PRIVATE).edit().putString("queue",String.join("\
-",queueList)).apply();
+        getSharedPreferences("studio",MODE_PRIVATE).edit().putString("queue",String.join("|~|",queueList)).apply();
     }
 
     private void addQueueTask() {
