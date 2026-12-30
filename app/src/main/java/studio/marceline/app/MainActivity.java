@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         bmo = new BmoSharedBrainClient(this);
         loadIdeas();
+        loadQueue();
         buildDashboard();
     }
 
