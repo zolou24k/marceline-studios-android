@@ -13,7 +13,7 @@ Open this project in Android Studio, or run `gradle :app:assembleDebug` with a c
 
 GitHub Actions produces a debug APK artifact after a successful build. It is not a signed Play Store release.
 
-## Planned modules
+## BMO integration\nSee [BMO_INTEGRATION.md](BMO_INTEGRATION.md) for the shared-brain client, API contract, source audit, and connection test steps. Marceline remains a separate Android app.\n\n## Planned modules
 Research & trends • Idea/script desk • Production queue • Asset library • Quality review • Launch tracker • Analytics
 
 ## Safety / cost boundaries
