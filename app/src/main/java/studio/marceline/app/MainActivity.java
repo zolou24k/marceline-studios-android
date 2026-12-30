@@ -18,7 +18,7 @@ public class MainActivity extends Activity {
     private final int bg = Color.rgb(16,16,24), panel = Color.rgb(29,27,40), text = Color.rgb(244,240,250), muted = Color.rgb(174,165,190), accent = Color.rgb(183,140,255);
     private final ArrayList<String> ideaList = new ArrayList<>();
     private LinearLayout root;
-    @Override public void onCreate(Bundle state) { super.onCreate(state); buildDashboard(); }
+    @Override public void onCreate(Bundle state) { super.onCreate(state); loadIdeas(); buildDashboard(); }
     private TextView label(String value, int size, int color, boolean bold) {
         TextView v = new TextView(this); v.setText(value); v.setTextSize(size); v.setTextColor(color); v.setPadding(0,6,0,6);
         if (bold) v.setTypeface(Typeface.DEFAULT, Typeface.BOLD); return v;
@@ -44,10 +44,10 @@ public class MainActivity extends Activity {
         root.addView(label("MVP: local idea capture is active. Cloud sync, generation, research, rendering, and publishing remain future integrations.",13,muted,false));
         setContentView(scroll);
     }
-    private void addIdea() {
+    private void loadIdeas() { String saved=getSharedPreferences("studio",MODE_PRIVATE).getString("ideas",""); if(!saved.isEmpty()) for(String item:saved.split("\\n")) if(!item.trim().isEmpty()) ideaList.add(item); }\n    private void saveIdeas() { getSharedPreferences("studio",MODE_PRIVATE).edit().putString("ideas",String.join("\\n",ideaList)).apply(); }\n    private void addIdea() {
         EditText input = new EditText(this); input.setHint("Describe an original video idea"); input.setTextColor(text); input.setHintTextColor(muted);
         new AlertDialog.Builder(this).setTitle("New creator idea").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save", (d,w) -> {
-            String value=input.getText().toString().trim(); if(!value.isEmpty()){ideaList.add(value); showIdeas();}
+            String value=input.getText().toString().trim(); if(!value.isEmpty()){ideaList.add(value); saveIdeas(); showIdeas();}
         }).show();
     }
     private void showIdeas() {
