@@ -16,7 +16,7 @@ import java.util.ArrayList;
 
 public class MainActivity extends Activity {
     private final int bg = Color.rgb(16,16,24), panel = Color.rgb(29,27,40), text = Color.rgb(244,240,250), muted = Color.rgb(174,165,190), accent = Color.rgb(183,140,255);
-    private final ArrayList<String> ideaList = new ArrayList<>();
+    private final ArrayList<String> ideaList = new ArrayList<>();\n    private final ArrayList<String> queueList = new ArrayList<>();
     private LinearLayout root;
     private BmoSharedBrainClient bmo;
 
@@ -49,7 +49,7 @@ public class MainActivity extends Activity {
         root.addView(button("+ Add an idea", this::addIdea));
         root.addView(button("View idea desk", this::showIdeas));
         root.addView(button("Creator assist • BMO", this::creatorAssist));
-        root.addView(button("40-video launch tracker", this::launchTracker));
+        root.addView(button("40-video launch tracker", this::launchTracker));\n        root.addView(button("Production queue", this::showQueue));\n        root.addView(button("+ Queue a production task", this::addQueueTask));
         root.addView(button("Connect to BMO shared brain", this::bmoSettings));
         root.addView(label(bmo.isConfigured() ? "BMO endpoint saved • connection not yet verified" : "BMO shared brain: not configured",13,muted,false));
         root.addView(card("RESEARCH & TRENDS","Marceline can call the future BMO shared research/creator service once its backend endpoint is deployed."));
@@ -91,6 +91,37 @@ public class MainActivity extends Activity {
                 runOnUiThread(()->new AlertDialog.Builder(this).setTitle("BMO connection not verified").setMessage(message).setPositiveButton("OK",null).show());
             }
         }).start();
+    }
+
+    private void loadQueue() {
+        String saved=getSharedPreferences("studio",MODE_PRIVATE).getString("queue","");
+        if(!saved.isEmpty()) for(String item:saved.split("\\\
+")) if(!item.trim().isEmpty()) queueList.add(item);
+    }
+
+    private void saveQueue() {
+        getSharedPreferences("studio",MODE_PRIVATE).edit().putString("queue",String.join("\
+",queueList)).apply();
+    }
+
+    private void addQueueTask() {
+        EditText input=new EditText(this); input.setHint("Task or project title"); input.setTextColor(text); input.setHintTextColor(muted);
+        new AlertDialog.Builder(this).setTitle("Queue production task").setMessage("Adds a local task for tracking. This does not start cloud generation yet.")
+            .setView(input).setNegativeButton("Cancel",null).setPositiveButton("Add",(d,w)->{
+                String value=input.getText().toString().trim(); if(!value.isEmpty()){queueList.add("QUEUED | "+value);saveQueue();showQueue();}
+            }).show();
+    }
+
+    private void showQueue() {
+        root.removeAllViews(); root.addView(label("PRODUCTION QUEUE",22,accent,true));
+        root.addView(button("← Back to studio",this::buildDashboard)); root.addView(button("+ Add task",this::addQueueTask));
+        if(queueList.isEmpty()) root.addView(label("Queue is empty. Add a task to begin planning production.",15,muted,false));
+        for(int i=0;i<queueList.size();i++){ final int index=i; root.addView(card("TASK "+(i+1),queueList.get(i)));
+            root.addView(button("Mark done",()->{queueList.set(index,queueList.get(index).replaceFirst("QUEUED \\| ","DONE | ").replaceFirst("IN PROGRESS \\| ","DONE | "));saveQueue();showQueue();}));
+            root.addView(button("Start / retry task",()->{queueList.set(index,queueList.get(index).replaceFirst("QUEUED \\| ","IN PROGRESS | "));saveQueue();showQueue();}));
+            root.addView(button("Remove task",()->{queueList.remove(index);saveQueue();showQueue();}));
+        }
+        setContentView(root);
     }
 
     private void launchTracker() {
