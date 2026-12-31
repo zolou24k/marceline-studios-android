@@ -7,6 +7,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -69,7 +71,31 @@ public final class VideoCapsuleStore {
             destination.delete();
             throw new IOException("Selected file was empty.");
         }
+        String importedHash = sha256(destination);
+        for (File existing : current) {
+            if (sha256(existing).equals(importedHash)) {
+                destination.delete();
+                throw new IOException("This video is already in the capsule (duplicate SHA-256 asset).");
+            }
+        }
         return destination;
+    }
+
+    /** Stable content fingerprint used to prevent exact duplicate video assets. */
+    public String sha256(File file) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (InputStream input = new java.io.FileInputStream(file)) {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = input.read(buffer)) != -1) digest.update(buffer, 0, read);
+            }
+            StringBuilder hex = new StringBuilder(64);
+            for (byte value : digest.digest()) hex.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xff));
+            return hex.toString();
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IOException("SHA-256 is unavailable on this Android runtime.", impossible);
+        }
     }
 
     private String sanitize(String input) {
