@@ -13,8 +13,16 @@ class JobQueueTests(unittest.TestCase):
             q=runner.JobQueue(Path(td)/"jobs.db")
             jid=q.enqueue(Path("manifest.json"),Path("out.mp4"),"stable-id")
             q.enqueue(Path("manifest.json"),Path("out.mp4"),"stable-id")
+            with self.assertRaises(runner.WorkerError):
+                q.enqueue(Path("other.json"),Path("out.mp4"),"stable-id")
             self.assertEqual(jid,"stable-id");self.assertEqual(len(q.list()),1)
             self.assertEqual(q.list()[0]["status"],"queued")
+    def test_finish_rejects_unclaimed_job(self):
+        with tempfile.TemporaryDirectory() as td:
+            q=runner.JobQueue(Path(td)/"jobs.db");jid=q.enqueue(Path("m.json"),Path("out.mp4"))
+            with self.assertRaises(runner.WorkerError): q.finish(jid,True)
+            self.assertEqual(q.list()[0]["status"],"queued")
+
     def test_successful_job_is_completed(self):
         with tempfile.TemporaryDirectory() as td:
             q=runner.JobQueue(Path(td)/"jobs.db");jid=q.enqueue(Path("m.json"),Path("out.mp4"))
