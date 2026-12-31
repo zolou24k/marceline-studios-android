@@ -39,7 +39,16 @@ public final class SupabaseStudioClient {
         byte[] encrypted=java.util.Arrays.copyOfRange(packed,12,packed.length);
         Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,iv));
-        return new JSONObject(new String(cipher.doFinal(encrypted),StandardCharsets.UTF_8));
+        JSONObject session=new JSONObject(new String(cipher.doFinal(encrypted),StandardCharsets.UTF_8));
+        long expires=session.optLong("expires_at",0);
+        if(expires>0 && System.currentTimeMillis()/1000L>=expires-60L) {
+            String refresh=session.optString("refresh_token","");
+            if(!refresh.isEmpty()) {
+                JSONObject renewed=request("/auth/v1/token?grant_type=refresh_token","POST",new JSONObject().put("refresh_token",refresh),null);
+                if(renewed.has("access_token")){saveSession(renewed);return renewed;}
+            }
+        }
+        return session;
     }
 
     public synchronized void signIn(String email,String password) throws Exception {
