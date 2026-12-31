@@ -72,9 +72,9 @@ public final class PersistentProductionJournal {
     }
 
     public synchronized void checkpoint(String jobId,String stage) throws Exception {
-        Job j=require(jobId);if(j.state!=JobState.RUNNING)throw new IllegalStateException("Only running jobs may checkpoint.");
+        List<Job> jobs=read();Job j=find(jobs,jobId);if(j.state!=JobState.RUNNING)throw new IllegalStateException("Only running jobs may checkpoint.");
         if(blank(stage))throw new IllegalArgumentException("Stage required.");
-        j.checkpoint=stage;j.updatedAt=System.currentTimeMillis();write(read());
+        j.checkpoint=stage;j.updatedAt=System.currentTimeMillis();write(jobs);
     }
 
     public synchronized void finish(String jobId,boolean success,String error) throws Exception {
