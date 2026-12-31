@@ -8,7 +8,7 @@ registry = (ROOT / "app/src/main/java/studio/marceline/app/StudioPluginRegistry.
 pipeline = (ROOT / "app/src/main/java/studio/marceline/app/ProductionPipeline.java").read_text()
 qc = (ROOT / "app/src/main/java/studio/marceline/app/VideoQualityGate.java").read_text()
 manifest = (ROOT / "app/src/main/java/studio/marceline/app/ShotManifest.java").read_text()
-journal = (ROOT / "app/src/main/java/studio/marceline/app/PersistentProductionJournal.java").read_text()
+journal = (ROOT / "app/src/main/java/studio/marceline/app/PersistentProductionJournal.java").read_text()\nactivity = (ROOT / "app/src/main/java/studio/marceline/app/MainActivity.java").read_text()
 schema = json.loads((ROOT / "schemas/marceline-plugin.schema.json").read_text())
 
 for category in ["RESEARCH", "TEXT_MODEL", "IMAGE_GENERATION", "VIDEO_GENERATION", "AUDIO",
@@ -27,7 +27,7 @@ assert "SharedPreferences" in journal and ".commit()" in journal
 assert "idempotencyKey" in journal and "claimNext()" in journal
 assert "MAX_JOB_ATTEMPTS = 3" in journal and "RETRY_WAIT" in journal
 assert "checkpoint" in journal and "JobState.COMPLETE" in journal
-assert "capsuleEligibleCount() {return 0;}" in journal, "Queue records must never count as finished capsule videos"
+assert "showProductionJournal" in activity and "claimJournalJob" in activity\nassert "capsuleEligibleCount() {return 0;}" in journal, "Queue records must never count as finished capsule videos"
 assert schema["properties"]["category"]["enum"]
 assert schema["properties"]["permissions"]["items"]["enum"]
 assert schema["properties"]["costPolicy"]["properties"]["mode"]["enum"]
