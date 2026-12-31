@@ -90,17 +90,28 @@ public class MainActivity extends Activity {
     }
 
     private void cloudStudio() {
-        try {
-            if(cloud.getSession()!=null) {
-                new AlertDialog.Builder(this).setTitle("Marceline cloud studio")
-                    .setMessage(cloud.sessionSummary()+"\nCloud job queue endpoint is ready. Text-generation/render workers are not yet connected.")
-                    .setPositiveButton("Queue a cloud job",(d,w)->queueCloudJob())
-                    .setNeutralButton("Sign out",(d,w)->{cloud.signOut();Toast.makeText(this,"Cloud session cleared.",Toast.LENGTH_SHORT).show();})
-                    .setNegativeButton("Close",null).show();
-                return;
+        new Thread(()->{
+            try {
+                String summary=cloud.getSession()==null?null:cloud.sessionSummary();
+                runOnUiThread(()->{
+                    if(isFinishing()||isDestroyed()) return;
+                    if(summary==null) { showCloudAuth(); return; }
+                    new AlertDialog.Builder(this).setTitle("Marceline cloud studio")
+                        .setMessage(summary+"\nCloud job queue endpoint is ready. Text-generation/render workers are not yet connected.")
+                        .setPositiveButton("Queue a cloud job",(d,w)->queueCloudJob())
+                        .setNeutralButton("Sign out",(d,w)->{cloud.signOut();Toast.makeText(this,"Cloud session cleared.",Toast.LENGTH_SHORT).show();})
+                        .setNegativeButton("Close",null).show();
+                });
+            } catch(Exception error) {
+                String message=error.getMessage()==null?"Could not open the cloud session.":error.getMessage();
+                runOnUiThread(()->{
+                    if(isFinishing()||isDestroyed()) return;
+                    new AlertDialog.Builder(this).setTitle("Cloud studio unavailable").setMessage(message)
+                        .setPositiveButton("Sign in again",(d,w)->showCloudAuth())
+                        .setNegativeButton("Close",null).show();
+                });
             }
-        } catch(Exception e) { cloud.signOut(); }
-        showCloudAuth();
+        }).start();
     }
 
     private void showCloudAuth() {
@@ -372,11 +383,11 @@ public class MainActivity extends Activity {
 
     private void loadIdeas() {
         String saved=getSharedPreferences("studio",MODE_PRIVATE).getString("ideas","");
-        if(!saved.isEmpty()) for(String item:saved.split("\\n")) if(!item.trim().isEmpty()) ideaList.add(item);
+        ideaList.addAll(IdeaCodec.decode(saved));
     }
 
     private void saveIdeas() {
-        getSharedPreferences("studio",MODE_PRIVATE).edit().putString("ideas",String.join("\\n",ideaList)).apply();
+        getSharedPreferences("studio",MODE_PRIVATE).edit().putString("ideas",IdeaCodec.encode(ideaList)).apply();
     }
 
     private void addIdea() {

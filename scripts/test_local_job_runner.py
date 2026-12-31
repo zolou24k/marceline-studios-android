@@ -39,6 +39,12 @@ class JobQueueTests(unittest.TestCase):
             job=q.list()[0]
             self.assertEqual(job["attempts"],3);self.assertEqual(job["status"],"failed")
             self.assertEqual(q.run_one()["status"],"idle")
+    def test_interrupted_job_is_recovered_after_lease(self):
+        with tempfile.TemporaryDirectory() as td:
+            q=runner.JobQueue(Path(td)/"jobs.db");q.enqueue(Path("m.json"),Path("out.mp4"));q.claim()
+            self.assertIsNone(q.claim())  # lease still held
+            with patch.object(runner,"LEASE_SECONDS",-1):
+                self.assertEqual(q.claim()["attempts"],2)
     def test_no_jobs_returns_idle(self):
         with tempfile.TemporaryDirectory() as td:
             self.assertEqual(runner.JobQueue(Path(td)/"jobs.db").run_one()["status"],"idle")

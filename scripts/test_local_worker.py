@@ -55,6 +55,11 @@ class WorkerContractTests(unittest.TestCase):
         result=Mock(returncode=0,stdout=json.dumps(metadata),stderr="")
         with patch.object(worker.shutil,"which",return_value="/usr/bin/ffprobe"), patch.object(worker.subprocess,"run",return_value=result):
             with self.assertRaises(worker.WorkerError): worker.validate_output(Path("bad.mp4"))
+    def test_qc_rejects_duration_that_differs_from_plan(self):
+        metadata={"format":{"duration":"10.96","size":"2048"},"streams":[{"codec_type":"video","width":1280,"height":720}]}
+        result=Mock(returncode=0,stdout=json.dumps(metadata),stderr="")
+        with patch.object(worker.shutil,"which",return_value="/usr/bin/ffprobe"), patch.object(worker.subprocess,"run",return_value=result):
+            with self.assertRaises(worker.WorkerError): worker.validate_output(Path("long.mp4"),expected_duration=8)
     def test_sha256_known_vector(self):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td)/"sample";p.write_bytes(b"abc")

@@ -3,7 +3,7 @@
 No cloud AI calls, paid APIs, social publishing, or secret handling in this worker.
 """
 from __future__ import annotations
-import argparse, hashlib, json, os, shutil, subprocess, tempfile
+import argparse, hashlib, json, os, shutil, subprocess
 from pathlib import Path
 
 class WorkerError(RuntimeError): pass
@@ -26,7 +26,7 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda:f.read(1024*1024),b""):h.update(chunk)
     return h.hexdigest()
 
-def validate_output(path: Path, ffprobe: str="ffprobe") -> dict:
+def validate_output(path: Path, ffprobe: str="ffprobe", expected_duration: float|None=None) -> dict:
     """Check that rendered media has a readable video stream and plausible metadata."""
     if shutil.which(ffprobe) is None:
         raise WorkerError("FFprobe not found; install it alongside FFmpeg for media QC.")
@@ -42,6 +42,8 @@ def validate_output(path: Path, ffprobe: str="ffprobe") -> dict:
     try: duration=float(fmt.get("duration",0));size=int(fmt.get("size",0))
     except (TypeError,ValueError): raise WorkerError("QC failed: invalid duration or size metadata.")
     if duration<=0 or size<1024: raise WorkerError("QC failed: duration or file size is invalid.")
+    if expected_duration is not None and abs(duration-expected_duration)>0.25:
+        raise WorkerError(f"QC failed: duration {duration:.2f}s does not match planned {expected_duration:.2f}s.")
     first=video[0]
     if int(first.get("width",0))<64 or int(first.get("height",0))<64:
         raise WorkerError("QC failed: video dimensions are implausibly small.")
@@ -62,24 +64,27 @@ def render(manifest_path: Path, output_path: Path, ffmpeg: str="ffmpeg") -> dict
     if output_path.resolve().is_relative_to(base):
         raise WorkerError("Output path must be outside the manifest asset directory.")
     output_path.parent.mkdir(parents=True,exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="marceline-render-") as td:
-        concat=Path(td)/"concat.txt"
-        lines=[]
-        for shot in manifest["shots"]:
-            lines.append("file '"+shot["_resolved"].replace("'","'\\''")+"'")
-            lines.append("duration "+str(float(shot["duration_seconds"])))
-        lines.append("file '"+manifest["shots"][-1]["_resolved"].replace("'","'\\''")+"'")
-        concat.write_text("\n".join(lines)+"\n",encoding="utf-8")
-        width=int(manifest.get("width",1280));height=int(manifest.get("height",720));fps=int(manifest.get("fps",24))
-        if width<64 or height<64 or width>3840 or height>2160 or fps<1 or fps>60:
-            raise WorkerError("Output dimensions or FPS outside supported safe bounds.")
-        cmd=[ffmpeg,"-hide_banner","-loglevel","error","-y","-f","concat","-safe","0","-i",str(concat),
-             "-vf",f"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,format=yuv420p",
-             "-r",str(fps),"-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",str(output_path)]
-        result=subprocess.run(cmd,capture_output=True,text=True,timeout=900)
-        if result.returncode:raise WorkerError("FFmpeg render failed: "+result.stderr[-1200:])
+    width=int(manifest.get("width",1280));height=int(manifest.get("height",720));fps=int(manifest.get("fps",24))
+    if width<64 or height<64 or width>3840 or height>2160 or fps<1 or fps>60:
+        raise WorkerError("Output dimensions or FPS outside supported safe bounds.")
+    # One looped input per shot gives each still an exact length; the concat demuxer did not.
+    cmd=[ffmpeg,"-hide_banner","-loglevel","error","-y"]
+    filters=[];total=0.0
+    for i,shot in enumerate(manifest["shots"]):
+        frames=max(1,round(float(shot["duration_seconds"])*fps));total+=frames/fps
+        cmd+=["-loop","1","-framerate",str(fps),"-i",shot["_resolved"]]
+        filters.append(f"[{i}:v]trim=end_frame={frames},setpts=PTS-STARTPTS,"
+                       f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                       f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p[v{i}]")
+    count=len(manifest["shots"])
+    filters.append("".join(f"[v{i}]" for i in range(count))+f"concat=n={count}:v=1:a=0[out]")
+    cmd+=["-filter_complex",";".join(filters),"-map","[out]","-r",str(fps),
+          "-c:v","libx264","-pix_fmt","yuv420p","-movflags","+faststart",str(output_path)]
+    output_path.parent.mkdir(parents=True,exist_ok=True)
+    result=subprocess.run(cmd,capture_output=True,text=True,timeout=900)
+    if result.returncode:raise WorkerError("FFmpeg render failed: "+result.stderr[-1200:])
     if not output_path.is_file() or output_path.stat().st_size<1024:raise WorkerError("Render output missing or implausibly small.")
-    qc=validate_output(output_path)
+    qc=validate_output(output_path,expected_duration=total)
     return {"status":"rendered","output":str(output_path),"bytes":output_path.stat().st_size,
             "sha256":sha256_file(output_path),"shot_count":len(manifest["shots"]),
             "source":"provided_still_assets","provider_generation":"not_connected","qc":qc}

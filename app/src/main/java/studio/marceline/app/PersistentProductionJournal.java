@@ -17,6 +17,7 @@ import java.util.UUID;
 public final class PersistentProductionJournal {
     public enum JobState { QUEUED, RUNNING, RETRY_WAIT, COMPLETE, FAILED, CANCELLED }
     public static final int MAX_JOB_ATTEMPTS = 3;
+    private static final long LEASE_MILLIS = 30L * 60L * 1000L;
     private static final String PREFS = "marceline_production_journal";
     private static final String KEY = "jobs_v1";
     private final SharedPreferences prefs;
@@ -64,6 +65,10 @@ public final class PersistentProductionJournal {
     /** Claim the oldest eligible job; lease ownership is local to this device. */
     public synchronized Job claimNext() throws Exception {
         List<Job> jobs=read();
+        for(Job j:jobs)if(j.state==JobState.RUNNING&&System.currentTimeMillis()-j.updatedAt>LEASE_MILLIS) {
+            j.state=j.attempts<MAX_JOB_ATTEMPTS?JobState.RETRY_WAIT:JobState.FAILED;
+            j.error="Interrupted before finishing";
+        }
         for(Job j:jobs)if(j.state==JobState.QUEUED||j.state==JobState.RETRY_WAIT) {
             if(j.attempts>=MAX_JOB_ATTEMPTS){j.state=JobState.FAILED;j.error="Retry limit exhausted";continue;}
             j.state=JobState.RUNNING;j.attempts++;j.updatedAt=System.currentTimeMillis();write(jobs);return j;

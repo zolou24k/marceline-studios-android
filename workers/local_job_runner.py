@@ -9,6 +9,9 @@ import argparse, json, sqlite3, time, uuid
 from pathlib import Path
 from local_manifest_renderer import render, WorkerError
 
+# Longer than the renderer's 900 s FFmpeg timeout, so a live render is never taken over.
+LEASE_SECONDS=1800
+
 class JobQueue:
     def __init__(self, db_path: Path):
         self.db_path=Path(db_path)
@@ -40,6 +43,9 @@ class JobQueue:
     def claim(self):
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
+            db.execute("UPDATE jobs SET status=CASE WHEN attempts<3 THEN 'retry_wait' ELSE 'failed' END,"
+                       "checkpoint='interrupted',error='Interrupted before finishing' WHERE status='running' AND updated<?",
+                       (time.time()-LEASE_SECONDS,))
             row=db.execute("SELECT * FROM jobs WHERE status IN ('queued','retry_wait') AND attempts<3 ORDER BY created LIMIT 1").fetchone()
             if not row:return None
             now=time.time()
