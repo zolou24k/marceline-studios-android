@@ -93,8 +93,7 @@ public class MainActivity extends Activity {
         try {
             if(cloud.getSession()!=null) {
                 new AlertDialog.Builder(this).setTitle("Marceline cloud studio")
-                    .setMessage(cloud.sessionSummary()+"\
-Cloud job queue endpoint is ready. Text-generation/render workers are not yet connected.")
+                    .setMessage(cloud.sessionSummary()+"\nCloud job queue endpoint is ready. Text-generation/render workers are not yet connected.")
                     .setPositiveButton("Queue a cloud job",(d,w)->queueCloudJob())
                     .setNeutralButton("Sign out",(d,w)->{cloud.signOut();Toast.makeText(this,"Cloud session cleared.",Toast.LENGTH_SHORT).show();})
                     .setNegativeButton("Close",null).show();
