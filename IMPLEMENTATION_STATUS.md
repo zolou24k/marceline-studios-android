@@ -1,0 +1,30 @@
+# Marceline Studios — implementation and verification status
+
+Updated: 2026-12-30
+
+## Android app
+- Main dashboard, local idea list, local task queue, 40-video launch tracker, and manually entered YouTube/Facebook performance snapshots exist.
+- Private local video capsule catalog added. It can import finished MP4/MOV/WebM/M4V files through Android's document picker, count assets toward a 4,000-video target, and report local file sizes.
+- The local capsule is not a 4,000-video cloud storage service. Actual cloud capacity, durable storage, and automatic video generation remain separate infrastructure work.
+- Supabase cloud studio login and authenticated job enqueue client added. It embeds only the project's public publishable key; auth sessions are encrypted using Android Keystore. The Android build is pending CI verification at the time of this status.
+- Social account connection and live posting are intentionally deferred to the final phase.
+
+## Supabase project audit
+- Existing project: Marceline Studios, active/healthy, region us-east-1.
+- Existing public schema contains owner-scoped RLS tables for profiles, research sources, ideas, series, episodes, production jobs, media assets, release approvals, performance snapshots, audit events, launch milestones, and worker heartbeats.
+- Existing private storage bucket: marceline-media. Per-object limit is configured at 500 MiB. This does not establish that the project has enough total quota for 4,000 completed videos.
+- Existing Edge Functions: marceline-app, marceline-studios, and create-production-job.
+- create-production-job authenticates the user and enqueues idempotent production jobs; it does not invoke AI or render media.
+- A minute-based queue-maintenance cron currently recovers expired leases and updates a heartbeat. It explicitly does not generate AI or media.
+- Supabase security/performance/health checks returned no warning-level issues in the current audit; this is not a full penetration test.
+
+## Not yet verified/implemented
+- AI provider configuration and real research/model generation.
+- Persistent worker that claims and completes generation jobs.
+- Visual/audio/video generation provider adapters and real MP4 rendering pipeline.
+- Automated QC, episode review and safe replenishment of a 4,000-video capsule.
+- Live YouTube/Facebook analytics and posting, deferred until the last phase.
+- Physical-device install, UX, background restrictions, and long-running generation testing.
+
+## Verification policy
+Distinguish code committed, CI build passed, device tested, and external service tested. Do not describe a placeholder or queue row as a generated video or completed worker job. Keep spend at $0 unless separately approved.
