@@ -12,8 +12,8 @@ cloud = (JAVA / "SupabaseStudioClient.java").read_text(encoding="utf-8")
 manifest = ROOT / "app/src/main/AndroidManifest.xml"
 
 # Guard against the specific malformed escaped newlines that broke javac before.
-assert not re.search(r";\\\\n\\s+[A-Za-z]", main), "literal escaped newline found between Java statements"
-assert not re.search(r"\\\\n\\s+private\\s", main), "literal escaped newline found before method declaration"
+assert not re.search(r";\\n\s+[A-Za-z]", main), "literal escaped newline found between Java statements"
+assert not re.search(r"\\n\s+private\s", main), "literal escaped newline found before method declaration"
 
 # Core product surfaces and 4,000-asset limit must remain present.
 assert "channelPerformance" in main and "youtube_views" in main and "facebook_views" in main
