@@ -1,0 +1,71 @@
+package studio.marceline.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.List;
+
+/**
+ * Writes ideas and scripts. Uses the owner's own OpenAI-compatible provider if one is set,
+ * otherwise BMO. Nothing is bundled: without either one, this reports that it is not set up.
+ */
+final class AiWriter {
+    private final SharedPreferences prefs;
+    private final SecretStore secrets;
+    private final BmoSharedBrainClient bmo;
+
+    AiWriter(Context context) {
+        prefs = context.getApplicationContext().getSharedPreferences("marceline_ai", Context.MODE_PRIVATE);
+        secrets = new SecretStore(context);
+        bmo = new BmoSharedBrainClient(context);
+    }
+
+    String baseUrl() { return prefs.getString("base_url", ""); }
+    String model() { return prefs.getString("model", ""); }
+
+    void save(String baseUrl, String model, String key) throws Exception {
+        prefs.edit().putString("base_url", baseUrl.trim().replaceAll("/+$", "")).putString("model", model.trim()).apply();
+        if (!key.trim().isEmpty()) secrets.put("ai_key", key.trim());
+    }
+
+    private boolean hasOwnProvider() {
+        return Http.isAllowed(baseUrl()) && !model().isEmpty() && !secrets.get("ai_key").isEmpty();
+    }
+
+    boolean isConfigured() { return hasOwnProvider() || bmo.isConfigured(); }
+
+    String describe() {
+        if (hasOwnProvider()) return "AI writer: " + model();
+        if (bmo.isConfigured()) return "AI writer: through BMO";
+        return "AI writer: not set up";
+    }
+
+    String complete(String system, String user) throws Exception {
+        if (hasOwnProvider()) {
+            JSONObject body = new JSONObject()
+                    .put("model", model())
+                    .put("temperature", 0.8)
+                    .put("messages", new JSONArray()
+                            .put(new JSONObject().put("role", "system").put("content", system))
+                            .put(new JSONObject().put("role", "user").put("content", user)));
+            String response = Http.request("POST", baseUrl() + "/chat/completions", secrets.get("ai_key"), body.toString());
+            return new JSONObject(response).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
+        }
+        if (bmo.isConfigured()) return bmo.complete(system, user);
+        throw new IllegalStateException("Set up the AI writer or BMO first.");
+    }
+
+    ScriptPackage writeScript(String idea) throws Exception {
+        return ScriptPackage.parse(complete(ScriptPackage.SYSTEM_PROMPT, "Write the video for this idea:\n" + idea));
+    }
+
+    String newIdea(List<String> trends, List<String> recentTitles) throws Exception {
+        String answer = complete(
+                "You plan original short vertical videos. Reply with one video idea as a single plain sentence. No lists, no quotes.",
+                "Current public search trends (inspiration only, do not copy anyone's work): " + trends
+                        + "\nAlready made, do not repeat: " + recentTitles
+                        + "\nAvoid tragedies, politics, medical claims and named private people.");
+        return answer.trim().replaceAll("[\\r\\n]+", " ");
+    }
+}

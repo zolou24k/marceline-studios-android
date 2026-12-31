@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
         loadIdeas();
         loadQueue();
         buildDashboard();
+        Autopilot.schedule(this);
     }
 
     private TextView label(String value, int size, int color, boolean bold) {
@@ -54,29 +55,29 @@ public class MainActivity extends Activity {
     private void buildDashboard() {
         ScrollView scroll = new ScrollView(this); scroll.setBackgroundColor(bg);
         root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(22,28,22,28); scroll.addView(root);
+        keepClearOfSystemBars(scroll);
         root.addView(label("MARCELINE  /  STUDIOS",12,accent,true));
         root.addView(label("Your creator command center",27,text,true));
-        root.addView(label("Independent studio • Android 0.2.0",14,muted,false));
+        root.addView(label("Independent studio • Android "+versionName(),14,muted,false));
+        root.addView(button("▶ Make a video",this::makeVideo));
+        root.addView(button("Video library & YouTube upload", this::showCapsule));
+        root.addView(button("Autopilot", this::autopilotSettings));
         root.addView(button("+ Add an idea", this::addIdea));
         root.addView(button("View idea desk", this::showIdeas));
-        root.addView(button("Creator assist • BMO", this::creatorAssist));
+        root.addView(button("Production jobs", this::showProductionJournal));
+        root.addView(button("Connect YouTube", this::connectYouTube));
+        root.addView(button("AI writer setup", this::aiSettings));
+        root.addView(button("Connect to BMO", this::bmoSettings));
+        root.addView(button("Creator assist", this::creatorAssist));
         root.addView(button("40-video launch tracker", this::launchTracker));
         root.addView(button("Channel performance • Views & growth", this::channelPerformance));
-        root.addView(button("Cloud studio • account & production jobs", this::cloudStudio));
-        root.addView(button("Storage capsule • 4,000 video target", this::showCapsule));
-        root.addView(button("Production queue", this::showQueue));
-        root.addView(button("Persistent production journal", this::showProductionJournal));
-        root.addView(button("+ Queue a production task", this::addQueueTask));
-        root.addView(button("Connect to BMO shared brain", this::bmoSettings));
-        root.addView(label(bmo.isConfigured() ? "BMO endpoint saved • connection not yet verified" : "BMO shared brain: not configured",13,muted,false));
+        root.addView(button("Cloud studio account", this::cloudStudio));
+        root.addView(button("Simple task list", this::showQueue));
+        root.addView(card("STUDIO STATUS", new AiWriter(this).describe()
+            +"\nAutopilot: "+(Autopilot.enabled(this)?"on, up to "+Autopilot.perDay(this)+" a day":"off")
+            +"\nAutomatic upload: "+(Autopilot.autoUpload(this)?"on":"off")
+            +"\nLast run: "+Autopilot.lastNote(this)));
         root.addView(channelSummaryCard());
-        root.addView(card("RESEARCH & TRENDS","Marceline can call the future BMO shared research/creator service once its backend endpoint is deployed."));
-        root.addView(card("IDEA & SCRIPT DESK","Capture and organize original ideas locally. Shared-brain script generation is ready for the agreed API, pending BMO service implementation."));
-        root.addView(card("PRODUCTION QUEUE","Starter workflow only; no always-on worker is active."));
-        root.addView(card("ASSET LIBRARY","Media catalog and cloud storage integration are not connected yet."));
-        root.addView(card("QUALITY & APPROVAL","Review story, pacing, captions, rights, and platform fit before release."));
-        root.addView(card("40-VIDEO LAUNCH TRACKER","YouTube: 20 videos • Facebook: 20 finance-education videos. Character/likeness tools remain locked until milestone and reference approval."));
-        root.addView(label("Shared-brain client scaffold is present. No BMO service URL has been supplied or verified, and no secrets are bundled.",13,muted,false));
         setContentView(scroll);
     }
 
@@ -168,61 +169,54 @@ public class MainActivity extends Activity {
                 " • Complete: "+productionJournal.count(PersistentProductionJournal.JobState.COMPLETE)+
                 "\nFailed: "+productionJournal.count(PersistentProductionJournal.JobState.FAILED)+
                 " • Cancelled: "+productionJournal.count(PersistentProductionJournal.JobState.CANCELLED)));
-            root.addView(button("+ Create local production job",this::createJournalJob));
-            root.addView(button("Claim next job",this::claimJournalJob));
+            root.addView(button("Run queued jobs now",()->{Autopilot.runNow(this);Toast.makeText(this,"Production started.",Toast.LENGTH_SHORT).show();}));
+            root.addView(button("Refresh",this::showProductionJournal));
             for(PersistentProductionJournal.Job job:productionJournal.list()) {
                 root.addView(card(job.type+" • "+job.state,
-                    "ID: "+job.id+"\nAttempts: "+job.attempts+" / 3\nCheckpoint: "+job.checkpoint+
-                    "\nPrompt: "+job.prompt+"\nError: "+job.error));
-                if(job.state==PersistentProductionJournal.JobState.RUNNING) {
-                    root.addView(button("Mark task finished • "+job.id.substring(0,8),()->finishJournalJob(job.id,true)));
-                    root.addView(button("Report task failure • "+job.id.substring(0,8),()->finishJournalJob(job.id,false)));
-                }
+                    job.prompt+"\nStage: "+job.checkpoint+"\nAttempts: "+job.attempts+" / 3"+(job.error.isEmpty()?"":"\nError: "+job.error)));
+                if(job.state==PersistentProductionJournal.JobState.QUEUED||job.state==PersistentProductionJournal.JobState.RETRY_WAIT)
+                    root.addView(button("Cancel this job",()->{try{productionJournal.cancel(job.id);}catch(Exception e){toast(e.getMessage());}showProductionJournal();}));
             }
-            root.addView(label("This is persistent task tracking only. No AI provider, renderer, or cloud worker executes these jobs yet; task completion does not add a video to the capsule.",13,muted,false));
         } catch(Exception e) {
             root.addView(label("Journal error: "+e.getMessage(),14,muted,false));
         }
-        setContentView(root);
-    }
-
-    private void createJournalJob() {
-        EditText prompt=new EditText(this);prompt.setMinLines(3);prompt.setHint("Describe a research, script, storyboard, or production task");prompt.setTextColor(text);prompt.setHintTextColor(muted);
-        new AlertDialog.Builder(this).setTitle("New local job").setView(prompt).setNegativeButton("Cancel",null)
-            .setPositiveButton("Add",(d,w)->{
-                String value=prompt.getText().toString().trim();if(value.isEmpty())return;
-                try {String key=java.util.UUID.randomUUID().toString();
-                    productionJournal.enqueue(key,"creator_task",value);
-                    Toast.makeText(this,"Saved job to persistent journal.",Toast.LENGTH_SHORT).show();showProductionJournal();
-                } catch(Exception e){Toast.makeText(this,"Could not save job: "+e.getMessage(),Toast.LENGTH_LONG).show();}
-            }).show();
-    }
-
-    private void claimJournalJob() {
-        try {PersistentProductionJournal.Job job=productionJournal.claimNext();
-            Toast.makeText(this,job==null?"No eligible jobs.":"Claimed job "+job.id.substring(0,8)+" • attempt "+job.attempts,Toast.LENGTH_LONG).show();
-            showProductionJournal();
-        } catch(Exception e){Toast.makeText(this,"Could not claim job: "+e.getMessage(),Toast.LENGTH_LONG).show();}
-    }
-
-    private void finishJournalJob(String id,boolean success) {
-        try {productionJournal.finish(id,success,success?"":"Manually reported failure");
-            showProductionJournal();
-        } catch(Exception e){Toast.makeText(this,"Could not update job: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+        setContentView((android.view.View)root.getParent());
     }
 
     private void showCapsule() {
         root.removeAllViews();
         java.util.List<File> videos=capsule.listVideos();
-        long bytes=capsule.totalBytes();
-        root.addView(label("STORAGE CAPSULE",22,accent,true));
+        root.addView(label("VIDEO LIBRARY",22,accent,true));
         root.addView(button("← Back to studio",this::buildDashboard));
-        root.addView(card("INVENTORY",videos.size()+" / 4,000 finished video assets\nStored size: "+formatBytes(bytes)+"\nPrivate app storage • no social account connected"));
+        root.addView(button("Refresh",this::showCapsule));
+        root.addView(card("INVENTORY",videos.size()+" / 4,000 videos\nStored size: "+formatBytes(capsule.totalBytes())+"\nKept privately on this phone"));
         root.addView(button("Import finished video from device",this::importCapsuleVideo));
-        root.addView(label("This is a local private asset catalog. It does not generate videos yet or upload them to cloud storage. The app will need a configured generation/storage backend to fill and maintain a 4,000-video cloud capsule.",13,muted,false));
-        if(videos.isEmpty()) root.addView(label("No video assets stored yet.",15,muted,false));
-        for(File file:videos) root.addView(card(file.getName(),formatBytes(file.length())));
-        setContentView(root);
+        if(videos.isEmpty()) root.addView(label("No videos yet. Tap Make a video on the home screen.",15,muted,false));
+        for(File file:videos) {
+            org.json.JSONObject info=Library.info(file);
+            String upload=info.optString("upload");
+            String state=Library.UPLOADED.equals(upload)?"On YouTube: "+info.optString("youtube_id")
+                :Library.UPLOADING.equals(upload)?"Upload interrupted. Check YouTube before retrying.":"Not uploaded";
+            root.addView(card(info.optString("title",file.getName()),formatBytes(file.length())+"\n"+state));
+            root.addView(button("▶ Play",()->play(file)));
+            if(!Library.UPLOADED.equals(upload)) root.addView(button("Upload to YouTube",()->confirmUpload(file)));
+            root.addView(button("Delete",()->new AlertDialog.Builder(this).setTitle("Delete this video?")
+                .setPositiveButton("Delete",(d,w)->{Library.sidecar(file).delete();file.delete();showCapsule();}).setNegativeButton("Keep",null).show()));
+        }
+        setContentView((android.view.View)root.getParent());
+    }
+
+    private void play(File file) {
+        android.widget.VideoView player=new android.widget.VideoView(this);
+        android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
+        frame.addView(player,new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT,android.view.Gravity.CENTER));
+        android.app.Dialog dialog=new android.app.Dialog(this,android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        dialog.setContentView(frame);
+        player.setVideoPath(file.getAbsolutePath());
+        player.setOnCompletionListener(m->dialog.dismiss());
+        player.setOnClickListener(v->dialog.dismiss());
+        dialog.show();
+        player.start();
     }
 
     private void importCapsuleVideo() {
@@ -234,20 +228,23 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==4200) { finishYouTubeConnection(resultCode,data); return; }
         if(requestCode!=4100 || resultCode!=RESULT_OK || data==null || data.getData()==null) return;
         Uri uri=data.getData();
-        String name="video_"+System.currentTimeMillis()+".mp4";
-        try {
-            android.database.Cursor cursor=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null);
-            if(cursor!=null){try{if(cursor.moveToFirst()) name=cursor.getString(0);}finally{cursor.close();}}
-            File imported=capsule.importVideo(this,uri,name);
-            Toast.makeText(this,"Added to capsule: "+imported.getName(),Toast.LENGTH_LONG).show();
-            showCapsule();
-        } catch(Exception error) {
-            String message=error.getMessage()==null?"Could not import video":error.getMessage();
-            Toast.makeText(this,message,Toast.LENGTH_LONG).show();
-            showCapsule();
-        }
+        toast("Importing…");
+        new Thread(()->{
+            String result;
+            try {
+                String name="video_"+System.currentTimeMillis()+".mp4";
+                android.database.Cursor cursor=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null);
+                if(cursor!=null){try{if(cursor.moveToFirst()) name=cursor.getString(0);}finally{cursor.close();}}
+                result="Added: "+capsule.importVideo(this,uri,name).getName();
+            } catch(Exception error) {
+                result=error.getMessage()==null?"Could not import video":error.getMessage();
+            }
+            String message=result;
+            runOnUiThread(()->{toast(message);if(!isFinishing())showCapsule();});
+        }).start();
     }
 
     private String formatBytes(long bytes) {
@@ -281,35 +278,143 @@ public class MainActivity extends Activity {
     }
     private int parseMetric(EditText e) { try { return Math.max(0,Integer.parseInt(e.getText().toString().trim())); } catch(Exception ex) { return 0; } }
 
+    private EditText field(String hint,String value,boolean secret) {
+        EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setText(value);e.setTextColor(text);e.setHintTextColor(muted);
+        if(secret) e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        return e;
+    }
+
+    private LinearLayout form(String explanation,EditText... fields) {
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(36,12,36,0);
+        box.addView(label(explanation,13,muted,false));
+        for(EditText f:fields) box.addView(f);
+        return box;
+    }
+
+    private void toast(String message) { Toast.makeText(this,String.valueOf(message),Toast.LENGTH_LONG).show(); }
+
+    private void message(String title,String body) {
+        if(isFinishing()||isDestroyed()) return;
+        new AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("OK",null).show();
+    }
+
     private void bmoSettings() {
-        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(20,8,20,0);
-        TextView info = label("Enter the HTTPS base URL for BMO's shared backend service. This app will test /health and call /v1/creator/assist when that API exists. No BMO app-to-app local scraping.",13,muted,false);
-        EditText endpoint = new EditText(this); endpoint.setSingleLine(true); endpoint.setHint("https://your-bmo-service.example"); endpoint.setText(bmo.getBaseUrl()); endpoint.setTextColor(text); endpoint.setHintTextColor(muted);
-        box.addView(info); box.addView(endpoint);
-        new AlertDialog.Builder(this).setTitle("BMO shared brain connection").setView(box)
+        EditText url=field("BMO address",bmo.getBaseUrl().isEmpty()?"http://127.0.0.1:8000":bmo.getBaseUrl(),false);
+        EditText token=field("BMO API token (blank keeps the saved one)","",true);
+        new AlertDialog.Builder(this).setTitle("Connect to BMO")
+            .setView(form("Start BMO's server first (in Termux it is http://127.0.0.1:8000). The token is BMO_AGENCY_API_TOKEN. BMO also needs a text model provider set up.",url,token))
             .setNegativeButton("Cancel",null)
-            .setNeutralButton("Test saved URL",(dialog,which)->testBmo())
-            .setPositiveButton("Save HTTPS URL",(dialog,which)->{
-                String value=endpoint.getText().toString().trim();
-                if(!value.startsWith("https://")) { Toast.makeText(this,"HTTPS endpoint required.",Toast.LENGTH_LONG).show(); return; }
-                bmo.saveBaseUrl(value.replaceAll("/+$",""));
-                Toast.makeText(this,"Endpoint saved. Run the connection test when BMO service is deployed.",Toast.LENGTH_LONG).show();
+            .setPositiveButton("Save & test",(d,w)->{
+                String address=url.getText().toString().trim();
+                if(!Http.isAllowed(address)) { toast("Use https://, or http://127.0.0.1 for this phone."); return; }
+                try { bmo.save(address,token.getText().toString()); } catch(Exception e) { toast(e.getMessage()); return; }
+                new Thread(()->{
+                    try { String result=bmo.healthCheck(); runOnUiThread(()->message("BMO is reachable",result+"\n\nThe token is checked on the first AI request.")); }
+                    catch(Exception e) { runOnUiThread(()->message("BMO did not answer",String.valueOf(e.getMessage()))); }
+                }).start();
+            }).show();
+    }
+
+    private void aiSettings() {
+        AiWriter writer=new AiWriter(this);
+        EditText url=field("API base URL",writer.baseUrl().isEmpty()?"https://api.groq.com/openai/v1":writer.baseUrl(),false);
+        EditText model=field("Model name",writer.model(),false);
+        EditText key=field("API key (blank keeps the saved one)","",true);
+        new AlertDialog.Builder(this).setTitle("AI writer")
+            .setView(form("Any OpenAI-compatible service works, for example a free Groq or Gemini key. The key is encrypted on this phone. Leave this empty to write through BMO.",url,model,key))
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Save",(d,w)->{
+                String address=url.getText().toString().trim();
+                if(!Http.isAllowed(address)) { toast("The address must start with https://"); return; }
+                try { writer.save(address,model.getText().toString(),key.getText().toString()); buildDashboard(); }
+                catch(Exception e) { toast(e.getMessage()); }
+            }).show();
+    }
+
+    private void makeVideo() {
+        EditText idea=new EditText(this);idea.setMinLines(3);idea.setHint("What should the video be about?");idea.setTextColor(text);idea.setHintTextColor(muted);
+        String note=new AiWriter(this).isConfigured()?"The AI writer turns this into a script."
+            :"No AI writer yet: your own words will be read aloud, one sentence per scene.";
+        new AlertDialog.Builder(this).setTitle("Make a video").setMessage(note).setView(idea).setNegativeButton("Cancel",null)
+            .setPositiveButton("Make it",(d,w)->{
+                String value=idea.getText().toString().trim();if(value.isEmpty()) return;
+                try {
+                    productionJournal.enqueue(java.util.UUID.randomUUID().toString(),"video",value);
+                    Autopilot.runNow(this);
+                    showProductionJournal();
+                    toast("Making your video. Tap Refresh to follow it.");
+                } catch(Exception e) { toast(e.getMessage()); }
+            }).show();
+    }
+
+    private void autopilotSettings() {
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(36,12,36,0);
+        box.addView(label("Checks about every 2 hours and makes videos from your unused ideas. With an AI writer it also invents ideas from public trends.",13,muted,false));
+        android.widget.CheckBox on=new android.widget.CheckBox(this);on.setText("Autopilot on");on.setTextColor(text);on.setChecked(Autopilot.enabled(this));
+        EditText count=field("Videos per day (1-10)",String.valueOf(Autopilot.perDay(this)),false);count.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        android.widget.CheckBox upload=new android.widget.CheckBox(this);upload.setText("Upload to YouTube without asking me");upload.setTextColor(text);upload.setChecked(Autopilot.autoUpload(this));
+        box.addView(on);box.addView(count);box.addView(upload);
+        new AlertDialog.Builder(this).setTitle("Autopilot").setView(box).setNegativeButton("Cancel",null)
+            .setPositiveButton("Save",(d,w)->{
+                Autopilot.save(this,on.isChecked(),parseMetric(count),upload.isChecked());
                 buildDashboard();
             }).show();
     }
 
-    private void testBmo() {
-        if(!bmo.isConfigured()) { Toast.makeText(this,"Save an HTTPS BMO endpoint first.",Toast.LENGTH_LONG).show(); return; }
-        Toast.makeText(this,"Testing BMO service…",Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
-            try {
-                String result=bmo.healthCheck();
-                runOnUiThread(()->new AlertDialog.Builder(this).setTitle("BMO service reachable").setMessage(result).setPositiveButton("OK",null).show());
-            } catch(Exception e) {
-                String message=e.getMessage()==null?"Connection failed":e.getMessage();
-                runOnUiThread(()->new AlertDialog.Builder(this).setTitle("BMO connection not verified").setMessage(message).setPositiveButton("OK",null).show());
-            }
-        }).start();
+    private void connectYouTube() {
+        String[] choices={"private","unlisted","public"};
+        int current=java.util.Arrays.asList(choices).indexOf(YouTube.privacy(this));
+        new AlertDialog.Builder(this).setTitle("Who can see uploads?")
+            .setSingleChoiceItems(choices,Math.max(0,current),(d,which)->YouTube.savePrivacy(this,choices[which]))
+            .setPositiveButton("Connect account",(d,w)->authorizeYouTube()).setNegativeButton("Close",null).show();
+    }
+
+    private void authorizeYouTube() {
+        com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this).authorize(YouTube.request())
+            .addOnSuccessListener(result->{
+                if(!result.hasResolution()) { message("YouTube connected","Uploads will go to the channel you approved."); return; }
+                try { startIntentSenderForResult(result.getPendingIntent().getIntentSender(),4200,null,0,0,0); }
+                catch(Exception e) { message("Could not open Google sign-in",String.valueOf(e.getMessage())); }
+            })
+            .addOnFailureListener(e->message("Google sign-in is not set up yet",e.getMessage()+"\n\nSee docs/SETUP.md in the repository."));
+    }
+
+    private void finishYouTubeConnection(int resultCode,Intent data) {
+        try {
+            com.google.android.gms.auth.api.identity.AuthorizationResult result=
+                com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data);
+            if(result.getAccessToken()==null) throw new Exception("No access was granted.");
+            message("YouTube connected","Uploads will go to the channel you approved.");
+        } catch(Exception e) {
+            message("YouTube was not connected",e.getMessage()+"\n\nSee docs/SETUP.md in the repository.");
+        }
+    }
+
+    private void confirmUpload(File file) {
+        new AlertDialog.Builder(this).setTitle("Upload to YouTube?")
+            .setMessage(Library.info(file).optString("title",file.getName())+"\n\nVisibility: "+YouTube.privacy(this)+"\nMarked as made with synthetic media.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Upload",(d,w)->{
+                toast("Uploading…");
+                new Thread(()->{
+                    try {
+                        String id=YouTube.upload(file,YouTube.silentToken(this),YouTube.privacy(this));
+                        runOnUiThread(()->{message("Uploaded","YouTube video ID: "+id);showCapsule();});
+                    } catch(Exception e) { runOnUiThread(()->message("Upload failed",String.valueOf(e.getMessage()))); }
+                }).start();
+            }).show();
+    }
+
+    private void keepClearOfSystemBars(android.view.View view) {
+        view.setOnApplyWindowInsetsListener((v,insets)->{
+            v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
+                insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
+            return insets;
+        });
+    }
+
+    private String versionName() {
+        try { return getPackageManager().getPackageInfo(getPackageName(),0).versionName; }
+        catch(Exception e) { return ""; }
     }
 
     private void loadQueue() {
@@ -338,7 +443,7 @@ public class MainActivity extends Activity {
             root.addView(button("Start / retry task",()->{queueList.set(index,queueList.get(index).replaceFirst("QUEUED \\| ","IN PROGRESS | "));saveQueue();showQueue();}));
             root.addView(button("Remove task",()->{queueList.remove(index);saveQueue();showQueue();}));
         }
-        setContentView(root);
+        setContentView((android.view.View)root.getParent());
     }
 
     private void launchTracker() {
@@ -360,25 +465,23 @@ public class MainActivity extends Activity {
     private int parseCount(String value) { try { return Math.max(0,Math.min(20,Integer.parseInt(value.trim()))); } catch(Exception e) { return 0; } }
 
     private void creatorAssist() {
-        if(!bmo.isConfigured()) {
-            new AlertDialog.Builder(this).setTitle("Creator assist unavailable")
-                .setMessage("Configure the BMO shared HTTPS service first. The endpoint must implement /v1/creator/assist; no live service is currently verified.")
-                .setPositiveButton("Configure", (d,w)->bmoSettings()).setNegativeButton("Close",null).show();
+        AiWriter writer=new AiWriter(this);
+        if(!writer.isConfigured()) {
+            new AlertDialog.Builder(this).setTitle("Creator assist needs an AI")
+                .setMessage("Set up the AI writer, or connect BMO.")
+                .setPositiveButton("AI writer",(d,w)->aiSettings()).setNeutralButton("BMO",(d,w)->bmoSettings()).setNegativeButton("Close",null).show();
             return;
         }
-        EditText prompt = new EditText(this); prompt.setMinLines(4); prompt.setGravity(android.view.Gravity.TOP);
-        prompt.setHint("Ask for an original video concept, hook, outline, or script draft…"); prompt.setTextColor(text); prompt.setHintTextColor(muted);
-        new AlertDialog.Builder(this).setTitle("Creator assist prompt").setView(prompt)
-            .setNegativeButton("Cancel",null).setPositiveButton("Send to BMO", (d,w)->{
-                String request=prompt.getText().toString().trim(); if(request.isEmpty()) return;
-                Toast.makeText(this,"Sending creator request…",Toast.LENGTH_SHORT).show();
-                new Thread(()->{
-                    try { String answer=bmo.askCreatorBrain("creator_assist",request);
-                        runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Creator assist result").setMessage(answer).setPositiveButton("OK",null).show());
-                    } catch(Exception e) { String msg=e.getMessage()==null?"Request failed":e.getMessage();
-                        runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Creator assist failed").setMessage(msg).setPositiveButton("OK",null).show()); }
-                }).start();
-            }).show();
+        EditText prompt=new EditText(this);prompt.setMinLines(4);prompt.setGravity(android.view.Gravity.TOP);
+        prompt.setHint("Ask for a concept, hook, outline or script…");prompt.setTextColor(text);prompt.setHintTextColor(muted);
+        new AlertDialog.Builder(this).setTitle("Creator assist").setView(prompt).setNegativeButton("Cancel",null).setPositiveButton("Ask",(d,w)->{
+            String request=prompt.getText().toString().trim();if(request.isEmpty()) return;
+            toast("Asking…");
+            new Thread(()->{
+                try { String answer=writer.complete("You help a creator make original short videos. Be brief.",request); runOnUiThread(()->message("Creator assist",answer)); }
+                catch(Exception e) { runOnUiThread(()->message("Creator assist failed",String.valueOf(e.getMessage()))); }
+            }).start();
+        }).show();
     }
 
     private void loadIdeas() {
@@ -402,7 +505,7 @@ public class MainActivity extends Activity {
         root.addView(button("← Back to studio",this::buildDashboard)); root.addView(button("+ Add idea",this::addIdea));
         if(ideaList.isEmpty()) root.addView(label("No ideas saved yet. Tap Add idea to start your local draft list.",15,muted,false));
         for(int i=0;i<ideaList.size();i++) root.addView(card("IDEA "+(i+1),ideaList.get(i)));
-        setContentView(root);
+        setContentView((android.view.View)root.getParent());
     }
 
     private LinearLayout card(String title, String body) {
