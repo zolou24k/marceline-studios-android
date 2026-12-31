@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fast tests for the local rendering worker; no FFmpeg install required."""
-import importlib.util, json, tempfile, unittest\nfrom unittest.mock import patch, Mock
+import importlib.util, json, tempfile, unittest
+from unittest.mock import patch, Mock
 from pathlib import Path
 spec=importlib.util.spec_from_file_location("marceline_worker",Path(__file__).parents[1]/"workers/local_manifest_renderer.py")
 worker=importlib.util.module_from_spec(spec);spec.loader.exec_module(worker)
