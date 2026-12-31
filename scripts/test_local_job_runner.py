@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Tests for durable local job runner; uses mocked rendering."""
-import importlib.util, tempfile, unittest
+import importlib.util, tempfile, unittest, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parents[1] / 'workers'))
 from unittest.mock import patch
 spec=importlib.util.spec_from_file_location("job_runner",Path(__file__).parents[1]/"workers/local_job_runner.py")
 runner=importlib.util.module_from_spec(spec);spec.loader.exec_module(runner)
