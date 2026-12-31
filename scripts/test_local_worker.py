@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fast tests for the local rendering worker; no FFmpeg install required."""
-import importlib.util, json, tempfile, unittest
+import importlib.util, json, tempfile, unittest\nfrom unittest.mock import patch, Mock
 from pathlib import Path
 spec=importlib.util.spec_from_file_location("marceline_worker",Path(__file__).parents[1]/"workers/local_manifest_renderer.py")
 worker=importlib.util.module_from_spec(spec);spec.loader.exec_module(worker)
@@ -22,6 +22,24 @@ class WorkerContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td)/"m.json";p.write_text('{"shots":[{"image":"x.png","duration_seconds":0}]}')
             with self.assertRaises(worker.WorkerError):worker.load_manifest(p)
+    def test_ffprobe_qc_accepts_valid_video_metadata(self):
+        metadata={"format":{"duration":"3.2","size":"2048"},"streams":[{"codec_type":"video","codec_name":"h264","width":1280,"height":720}]}
+        result=Mock(returncode=0,stdout=json.dumps(metadata),stderr="")
+        with patch.object(worker.shutil,"which",return_value="/usr/bin/ffprobe"), patch.object(worker.subprocess,"run",return_value=result):
+            qc=worker.validate_output(Path("video.mp4"))
+        self.assertEqual(qc["status"],"passed")
+        self.assertEqual(qc["duration_seconds"],3.2)
+        self.assertEqual(qc["video_codec"],"h264")
+    def test_ffprobe_qc_rejects_audio_only_file(self):
+        metadata={"format":{"duration":"3.2","size":"2048"},"streams":[{"codec_type":"audio"}]}
+        result=Mock(returncode=0,stdout=json.dumps(metadata),stderr="")
+        with patch.object(worker.shutil,"which",return_value="/usr/bin/ffprobe"), patch.object(worker.subprocess,"run",return_value=result):
+            with self.assertRaises(worker.WorkerError): worker.validate_output(Path("audio.mp4"))
+    def test_ffprobe_qc_rejects_invalid_duration(self):
+        metadata={"format":{"duration":"0","size":"2048"},"streams":[{"codec_type":"video","width":1280,"height":720}]}
+        result=Mock(returncode=0,stdout=json.dumps(metadata),stderr="")
+        with patch.object(worker.shutil,"which",return_value="/usr/bin/ffprobe"), patch.object(worker.subprocess,"run",return_value=result):
+            with self.assertRaises(worker.WorkerError): worker.validate_output(Path("bad.mp4"))
     def test_sha256_known_vector(self):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td)/"sample";p.write_bytes(b"abc")
