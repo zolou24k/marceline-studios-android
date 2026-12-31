@@ -24,13 +24,15 @@ public class MainActivity extends Activity {
     private LinearLayout root;
     private BmoSharedBrainClient bmo;
     private VideoCapsuleStore capsule;
-    private SupabaseStudioClient cloud;\n    private PersistentProductionJournal productionJournal;
+    private SupabaseStudioClient cloud;
+    private PersistentProductionJournal productionJournal;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         bmo = new BmoSharedBrainClient(this);
         capsule = new VideoCapsuleStore(this);
-        cloud = new SupabaseStudioClient(this);\n        productionJournal = new PersistentProductionJournal(this);
+        cloud = new SupabaseStudioClient(this);
+        productionJournal = new PersistentProductionJournal(this);
         loadIdeas();
         loadQueue();
         buildDashboard();
@@ -62,7 +64,8 @@ public class MainActivity extends Activity {
         root.addView(button("Channel performance • Views & growth", this::channelPerformance));
         root.addView(button("Cloud studio • account & production jobs", this::cloudStudio));
         root.addView(button("Storage capsule • 4,000 video target", this::showCapsule));
-        root.addView(button("Production queue", this::showQueue));\n        root.addView(button("Persistent production journal", this::showProductionJournal));
+        root.addView(button("Production queue", this::showQueue));
+        root.addView(button("Persistent production journal", this::showProductionJournal));
         root.addView(button("+ Queue a production task", this::addQueueTask));
         root.addView(button("Connect to BMO shared brain", this::bmoSettings));
         root.addView(label(bmo.isConfigured() ? "BMO endpoint saved • connection not yet verified" : "BMO shared brain: not configured",13,muted,false));
@@ -83,14 +86,17 @@ public class MainActivity extends Activity {
         int fbViews=getSharedPreferences("studio",MODE_PRIVATE).getInt("facebook_views",0);
         int ytSubs=getSharedPreferences("studio",MODE_PRIVATE).getInt("youtube_subscribers",0);
         int fbFollowers=getSharedPreferences("studio",MODE_PRIVATE).getInt("facebook_followers",0);
-        return card("CHANNEL PERFORMANCE • LOCAL SNAPSHOT", "YouTube: "+ytViews+" views • "+ytSubs+" subscribers\nFacebook: "+fbViews+" views • "+fbFollowers+" followers\nEnter/update metrics in Channel Performance. Live platform sync is not connected yet.");
+        return card("CHANNEL PERFORMANCE • LOCAL SNAPSHOT", "YouTube: "+ytViews+" views • "+ytSubs+" subscribers
+Facebook: "+fbViews+" views • "+fbFollowers+" followers
+Enter/update metrics in Channel Performance. Live platform sync is not connected yet.");
     }
 
     private void cloudStudio() {
         try {
             if(cloud.getSession()!=null) {
                 new AlertDialog.Builder(this).setTitle("Marceline cloud studio")
-                    .setMessage(cloud.sessionSummary()+"\\nCloud job queue endpoint is ready. Text-generation/render workers are not yet connected.")
+                    .setMessage(cloud.sessionSummary()+"\
+Cloud job queue endpoint is ready. Text-generation/render workers are not yet connected.")
                     .setPositiveButton("Queue a cloud job",(d,w)->queueCloudJob())
                     .setNeutralButton("Sign out",(d,w)->{cloud.signOut();Toast.makeText(this,"Cloud session cleared.",Toast.LENGTH_SHORT).show();})
                     .setNegativeButton("Close",null).show();
@@ -148,7 +154,9 @@ public class MainActivity extends Activity {
         long bytes=capsule.totalBytes();
         root.addView(label("STORAGE CAPSULE",22,accent,true));
         root.addView(button("← Back to studio",this::buildDashboard));
-        root.addView(card("INVENTORY",videos.size()+" / 4,000 finished video assets\\nStored size: "+formatBytes(bytes)+"\\nPrivate app storage • no social account connected"));
+        root.addView(card("INVENTORY",videos.size()+" / 4,000 finished video assets\
+Stored size: "+formatBytes(bytes)+"\
+Private app storage • no social account connected"));
         root.addView(button("Import finished video from device",this::importCapsuleVideo));
         root.addView(label("This is a local private asset catalog. It does not generate videos yet or upload them to cloud storage. The app will need a configured generation/storage backend to fill and maintain a 4,000-video cloud capsule.",13,muted,false));
         if(videos.isEmpty()) root.addView(label("No video assets stored yet.",15,muted,false));
@@ -314,11 +322,13 @@ public class MainActivity extends Activity {
 
     private void loadIdeas() {
         String saved=getSharedPreferences("studio",MODE_PRIVATE).getString("ideas","");
-        if(!saved.isEmpty()) for(String item:saved.split("\\n")) if(!item.trim().isEmpty()) ideaList.add(item);
+        if(!saved.isEmpty()) for(String item:saved.split("\
+")) if(!item.trim().isEmpty()) ideaList.add(item);
     }
 
     private void saveIdeas() {
-        getSharedPreferences("studio",MODE_PRIVATE).edit().putString("ideas",String.join("\n",ideaList)).apply();
+        getSharedPreferences("studio",MODE_PRIVATE).edit().putString("ideas",String.join("
+",ideaList)).apply();
     }
 
     private void addIdea() {
