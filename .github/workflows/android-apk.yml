@@ -22,6 +22,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Run Marceline source and pipeline contract checks
+        run: |
+          python3 scripts/test_marceline_source.py
+          python3 scripts/test_marceline_pipeline.py
       - name: Locate Android SDK command-line tools
         run: |
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
