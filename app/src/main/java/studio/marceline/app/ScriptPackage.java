@@ -13,13 +13,21 @@ final class ScriptPackage {
     static final String SYSTEM_PROMPT =
             "You write original short vertical videos (30 to 60 seconds) with a strong first-line hook. "
             + "Reply with JSON only: {\"title\":string,\"description\":string,\"tags\":[string],"
-            + "\"scenes\":[{\"caption\":string,\"narration\":string}]}. "
+            + "\"scenes\":[{\"caption\":string,\"narration\":string,\"visual\":string}]}. "
+            + "Each visual describes one picture for an image generator: who, doing what, where, camera angle. "
+            + "Repeat the main character's full look in every visual, because each picture is made on its own. "
+            + "Use only original characters; if the idea names a character from a show, film or game, invent a new one instead. "
+            + "Open with a surprising first line and keep sentences short. "
             + "Use 4 to 7 scenes. Captions are at most 60 characters. Each narration is 1 or 2 spoken sentences. "
             + "Do not quote or imitate other creators, songs or films. No promises of profit.";
 
     static final class Scene {
-        final String caption, narration;
-        Scene(String caption, String narration) { this.caption = caption; this.narration = narration; }
+        final String caption, narration, visual;
+        Scene(String caption, String narration) { this(caption, narration, ""); }
+        Scene(String caption, String narration, String visual) {
+            this.caption = caption; this.narration = narration;
+            this.visual = visual.isEmpty() ? narration : visual;
+        }
     }
 
     final String title, description;
@@ -40,7 +48,7 @@ final class ScriptPackage {
         JSONArray array = o.getJSONArray("scenes");
         for (int i = 0; i < array.length(); i++) {
             JSONObject s = array.getJSONObject(i);
-            scenes.add(new Scene(s.optString("caption").trim(), s.getString("narration").trim()));
+            scenes.add(new Scene(s.optString("caption").trim(), s.getString("narration").trim(), s.optString("visual").trim()));
         }
         List<String> tags = new ArrayList<>();
         JSONArray t = o.optJSONArray("tags");

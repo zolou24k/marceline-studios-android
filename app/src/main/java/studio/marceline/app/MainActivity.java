@@ -145,7 +145,8 @@ public class MainActivity extends Activity {
         return new String[][]{
             {"Permanent signing key", signed?"This build is signed with your key.":"Add the two secrets on GitHub, build again, then install that build. YouTube sign-in needs it.", signed?"yes":"no"},
             {"YouTube", YouTube.connected(this)?"Connected. Uploads are "+YouTube.privacy(this)+".":"Sign in and choose who can see uploads.", YouTube.connected(this)?"yes":"no"},
-            {"AI writer", writer.isConfigured()?writer.describe():"Paste a key, or connect BMO. Without it your own words are read aloud.", writer.isConfigured()?"yes":"no"},
+            {"AI pictures (Cloudflare, free daily allowance)", new Cloudflare(this).isConnected()?"Saved. Each scene gets its own AI picture.":"Without this, videos use plain drawn backgrounds.", new Cloudflare(this).isConnected()?"yes":"no"},
+            {"AI writer", writer.isConfigured()?writer.describe():"Cloudflare covers this too. Or paste a key, or connect BMO. Without it your own words are read aloud.", writer.isConfigured()?"yes":"no"},
             {"Facebook Page", facebook.isConnected()?"Saved: "+(facebook.pageName().isEmpty()?facebook.pageId():facebook.pageName()):"Paste your Page ID and Page access token.", facebook.isConnected()?"yes":"no"},
         };
     }
@@ -163,8 +164,9 @@ public class MainActivity extends Activity {
                 toast("Copied "+AppSignature.sha1(this));
             }));
             if (i==1) root.addView(button("Connect YouTube",this::connectYouTube));
-            if (i==2) { root.addView(button("AI writer setup",this::aiSettings)); root.addView(button("Connect to BMO",this::bmoSettings)); }
-            if (i==3) root.addView(button("Facebook Page setup",this::facebookSettings));
+            if (i==2) root.addView(button("Cloudflare setup",this::cloudflareSettings));
+            if (i==3) { root.addView(button("AI writer setup",this::aiSettings)); root.addView(button("Connect to BMO",this::bmoSettings)); }
+            if (i==4) root.addView(button("Facebook Page setup",this::facebookSettings));
         }
         root.addView(card("VOICE","Videos are read by your phone's text-to-speech voice. Pick the one you like in its settings."));
         root.addView(button("Voice settings",()->{
@@ -174,6 +176,30 @@ public class MainActivity extends Activity {
         root.addView(card("BACKGROUND WORK","If Autopilot runs late, set this app's battery use to Unrestricted."));
         root.addView(button("App settings",()->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             Uri.fromParts("package",getPackageName(),null)))));
+    }
+
+    private void cloudflareSettings() {
+        Cloudflare cloudflare = new Cloudflare(this);
+        EditText account=field("Account ID",cloudflare.accountId(),false);
+        EditText token=field("Workers AI API token (blank keeps the saved one)","",true);
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Cloudflare AI")
+            .setView(form("From dash.cloudflare.com: Workers AI > Use REST API. Both are encrypted or kept only on this phone.",account,token))
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Save & test",(d,w)->{
+                try { cloudflare.save(account.getText().toString(),token.getText().toString()); } catch(Exception e) { toast(e.getMessage()); return; }
+                toast("Testing…");
+                new Thread(()->{
+                    File test=new File(getCacheDir(),"cloudflare_test.png");
+                    try { cloudflare.picture("a purple bat flying past a full moon",test); runOnUiThread(()->{message("Cloudflare works","A test picture was made.");showSetup();}); }
+                    catch(Exception e) { runOnUiThread(()->message("Cloudflare did not accept that",String.valueOf(e.getMessage()))); }
+                    finally { test.delete(); }
+                }).start();
+            });
+        if(cloudflare.isConnected()) dialog.setNeutralButton("Disconnect",(d,w)->{
+            try { cloudflare.disconnect(); } catch(Exception e) { toast(e.getMessage()); }
+            showSetup();
+        });
+        dialog.show();
     }
 
     private void facebookSettings() {
@@ -313,6 +339,7 @@ public class MainActivity extends Activity {
             String lane=info.optString("lane");
             boolean forYouTube=!Lanes.FACEBOOK.equals(lane), forFacebook=!Lanes.YOUTUBE.equals(lane);
             String state=formatBytes(file.length());
+            if(info.has("pictures")) state+="\n"+info.optString("pictures");
             if(forYouTube) state+="\n"+where("YouTube",info.optString("upload"),info.optString("youtube_id"));
             if(forFacebook) state+="\n"+where("Facebook",info.optString("fb_upload"),info.optString("facebook_id"));
             root.addView(card(info.optString("title",file.getName()),state));

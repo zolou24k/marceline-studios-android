@@ -22,12 +22,22 @@ final class Studio {
         try {
             progress.at("pictures");
             List<File> pictures = new ArrayList<>();
-            List<android.graphics.Bitmap> captions = new ArrayList<>();
+            Cloudflare cloudflare = new Cloudflare(context);
+            String pictureNote = cloudflare.isConnected() ? "AI pictures" : "Drawn backgrounds (Cloudflare not set up)";
+            boolean paint = cloudflare.isConnected();
             for (int i = 0; i < script.scenes.size(); i++) {
                 File picture = new File(work, "scene" + i + ".png");
-                FrameRenderer.background(script, i, picture);
+                if (paint) {
+                    try {
+                        cloudflare.picture(script.scenes.get(i).visual, picture);
+                    } catch (Exception error) {
+                        // Finish with drawn art, and say why in the library.
+                        paint = false;
+                        pictureNote = "AI pictures failed: " + error.getMessage();
+                    }
+                }
+                if (!paint) FrameRenderer.background(script, i, picture);
                 pictures.add(picture);
-                captions.add(FrameRenderer.captions(script, i));
             }
             progress.at("voice");
             List<File> lines = new ArrayList<>();
@@ -44,12 +54,16 @@ final class Studio {
             for (long m : millis) total += m;
             progress.at("render");
             File out = new File(work, "video.mp4");
+            List<WordCaptions> captions = new ArrayList<>();
+            for (int i = 0; i < script.scenes.size(); i++)
+                captions.add(new WordCaptions(script.scenes.get(i).narration, millis.get(i)));
             VideoComposer.compose(context, pictures, captions, millis, voice, out);
             progress.at("quality check");
             VideoInspector.check(out, total);
             progress.at("library");
             File stored = new VideoCapsuleStore(context).adopt(out, script.title);
             Library.describe(stored, script);
+            Library.save(stored, Library.info(stored).put("pictures", pictureNote));
             return stored;
         } finally {
             File[] files = work.listFiles();

@@ -2,7 +2,6 @@ package studio.marceline.app;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -15,7 +14,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.util.Random;
 
-/** Draws two layers per scene: a background that the camera moves over, and still captions on top. */
+/** Draws the backup scene art (used without AI pictures) and the caption layer. */
 final class FrameRenderer {
     static final int WIDTH = 720, HEIGHT = 1280;
     private static final int[][] SKIES = {
@@ -165,32 +164,30 @@ final class FrameRenderer {
         c.drawCircle(120, 1340, 320, p);
     }
 
-    /** Transparent layer with the words; it stays still while the background moves. */
-    static Bitmap captions(ScriptPackage script, int index) {
+    /** Transparent layer holding the few words being spoken: big, outlined, in the lower middle. */
+    static Bitmap words(String value) {
         Bitmap bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
-        TextPaint caption = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-        caption.setColor(Color.WHITE);
-        caption.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
-        caption.setTextSize(60);
-        caption.setShadowLayer(14, 0, 4, 0xFF000000);
-        ScriptPackage.Scene scene = script.scenes.get(index);
-        String headline = scene.caption.isEmpty() ? ScriptPackage.shorten(scene.narration, 60) : scene.caption;
-        text(canvas, headline, caption, 400);
-        // Don't print the same sentence twice.
-        if (!headline.equals(scene.narration)) {
-            caption.setTextSize(32);
-            caption.setColor(0xFFE2D6FF);
-            text(canvas, scene.narration, caption, 880);
-        }
+        TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
+        paint.setTextSize(76);
+        String shout = value.toUpperCase(java.util.Locale.ROOT);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setStrokeWidth(16);
+        paint.setColor(0xFF10081C);
+        text(canvas, shout, paint, 820);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFFFFE08A);
+        text(canvas, shout, paint, 820);
         return bitmap;
     }
 
     private static void text(Canvas canvas, String value, TextPaint paint, int top) {
-        StaticLayout layout = StaticLayout.Builder.obtain(value, 0, value.length(), paint, WIDTH - 100)
-                .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(8).build();
+        StaticLayout layout = StaticLayout.Builder.obtain(value, 0, value.length(), paint, WIDTH - 80)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).build();
         canvas.save();
-        canvas.translate(50, top);
+        canvas.translate(40, top);
         layout.draw(canvas);
         canvas.restore();
     }

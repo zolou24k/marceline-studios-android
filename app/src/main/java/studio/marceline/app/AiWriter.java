@@ -14,11 +14,13 @@ final class AiWriter {
     private final SharedPreferences prefs;
     private final SecretStore secrets;
     private final BmoSharedBrainClient bmo;
+    private final Cloudflare cloudflare;
 
     AiWriter(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences("marceline_ai", Context.MODE_PRIVATE);
         secrets = new SecretStore(context);
         bmo = new BmoSharedBrainClient(context);
+        cloudflare = new Cloudflare(context);
     }
 
     String baseUrl() { return prefs.getString("base_url", ""); }
@@ -33,10 +35,11 @@ final class AiWriter {
         return Http.isAllowed(baseUrl()) && !model().isEmpty() && !secrets.get("ai_key").isEmpty();
     }
 
-    boolean isConfigured() { return hasOwnProvider() || bmo.isConfigured(); }
+    boolean isConfigured() { return hasOwnProvider() || cloudflare.isConnected() || bmo.isConfigured(); }
 
     String describe() {
         if (hasOwnProvider()) return "AI writer: " + model();
+        if (cloudflare.isConnected()) return "AI writer: through Cloudflare";
         if (bmo.isConfigured()) return "AI writer: through BMO";
         return "AI writer: not set up";
     }
@@ -52,8 +55,9 @@ final class AiWriter {
             String response = Http.request("POST", baseUrl() + "/chat/completions", secrets.get("ai_key"), body.toString());
             return new JSONObject(response).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
         }
+        if (cloudflare.isConnected()) return cloudflare.complete(system, user);
         if (bmo.isConfigured()) return bmo.complete(system, user);
-        throw new IllegalStateException("Set up the AI writer or BMO first.");
+        throw new IllegalStateException("Set up Cloudflare, an AI writer or BMO first.");
     }
 
     ScriptPackage writeScript(String idea) throws Exception {

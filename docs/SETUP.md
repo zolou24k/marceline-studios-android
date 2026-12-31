@@ -19,7 +19,16 @@ If an older build is installed, uninstall it first (this erases its saved data).
 
 No client secret or API key goes into the app.
 
-## 3. AI writer (one of these)
+## 3. Cloudflare AI (pictures and script)
+1. Sign in at dash.cloudflare.com (a free account works).
+2. Open Workers AI > Use REST API. Create a Workers AI API token and copy it, and copy the Account ID.
+3. In the app: Setup > Cloudflare setup > paste both > Save & test.
+
+The free plan has a daily allowance. Each video uses one picture per scene plus the script, so expect very
+roughly 15 videos a day before it runs out (an estimate, not measured). After that, videos fall back to drawn
+backgrounds and the library says why.
+
+## AI writer (only if you want a different one)
 - **Own key:** AI writer setup. Base URL, model name and key of any OpenAI-compatible service.
 - **BMO:** start BMO's backend with `BMO_AGENCY_API_TOKEN` set and a text provider configured, then Connect to BMO.
 

@@ -1,7 +1,6 @@
 package studio.marceline.app;
 
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.graphics.Matrix;
 import android.net.Uri;
 import android.os.Handler;
@@ -41,6 +40,8 @@ final class SlowCamera implements MatrixTransformation {
         boolean zoomIn = index % 2 == 0;
         float scale = 1.04f + 0.22f * (zoomIn ? t : 1 - t);
         float drift = (scale - 1) * 0.8f * ((index / 2) % 2 == 0 ? 1 : -1);
+        // Cut to a closer framing halfway through longer scenes so the picture changes every few seconds.
+        if (durationUs > 4_000_000 && t > 0.5f) scale += 0.18f;
         Matrix matrix = new Matrix();
         matrix.postScale(scale, scale);
         matrix.postTranslate(drift * (t - 0.5f), 0);
@@ -52,13 +53,13 @@ final class SlowCamera implements MatrixTransformation {
 final class VideoComposer {
     private VideoComposer() {}
 
-    static void compose(Context context, List<File> pictures, List<Bitmap> captions, List<Long> millis, File voice, File out) throws Exception {
+    static void compose(Context context, List<File> pictures, List<? extends BitmapOverlay> captions, List<Long> millis, File voice, File out) throws Exception {
         List<EditedMediaItem> video = new ArrayList<>();
         for (int i = 0; i < pictures.size(); i++) {
             MediaItem item = new MediaItem.Builder().setUri(Uri.fromFile(pictures.get(i))).setImageDurationMs(millis.get(i)).build();
             Effects motion = new Effects(ImmutableList.of(), ImmutableList.of(
                     new SlowCamera(millis.get(i) * 1000, i),
-                    new OverlayEffect(ImmutableList.of(BitmapOverlay.createStaticBitmapOverlay(captions.get(i))))));
+                    new OverlayEffect(ImmutableList.of(captions.get(i)))));
             video.add(new EditedMediaItem.Builder(item).setFrameRate(30).setDurationUs(millis.get(i) * 1000)
                     .setEffects(motion).build());
         }

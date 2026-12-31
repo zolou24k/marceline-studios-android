@@ -101,4 +101,13 @@ public class StudioLogicTest {
         assertFalse(Publisher.waiting(money.put("fb_upload", Library.UPLOADING), Lanes.FACEBOOK));
         assertFalse(Publisher.waiting(new JSONObject().put("title", "t").put("offline_draft", true).put("upload", ""), Lanes.YOUTUBE));
     }
+
+    @Test public void captionsComeInShortGroupsThatFollowTheVoice() {
+        List<String> groups = Words.groups("The moon woke up. She grabbed her red guitar quickly");
+        assertEquals("The moon woke", groups.get(0));
+        assertEquals("up.", groups.get(1));
+        assertEquals("She grabbed her", groups.get(2));
+        assertEquals(0, Words.at(groups, 0f));
+        assertEquals(groups.size() - 1, Words.at(groups, 1.2f));
+    }
 }
