@@ -53,7 +53,8 @@ public class MainActivity extends Activity {
         root.addView(button("Creator assist • BMO", this::creatorAssist));
         root.addView(button("40-video launch tracker", this::launchTracker));
         root.addView(button("Channel performance • Views & growth", this::channelPerformance));
-        root.addView(button("Production queue", this::showQueue));\n        root.addView(button("+ Queue a production task", this::addQueueTask));
+        root.addView(button("Production queue", this::showQueue));
+        root.addView(button("+ Queue a production task", this::addQueueTask));
         root.addView(button("Connect to BMO shared brain", this::bmoSettings));
         root.addView(label(bmo.isConfigured() ? "BMO endpoint saved • connection not yet verified" : "BMO shared brain: not configured",13,muted,false));
         root.addView(channelSummaryCard());
@@ -73,7 +74,7 @@ public class MainActivity extends Activity {
         int fbViews=getSharedPreferences("studio",MODE_PRIVATE).getInt("facebook_views",0);
         int ytSubs=getSharedPreferences("studio",MODE_PRIVATE).getInt("youtube_subscribers",0);
         int fbFollowers=getSharedPreferences("studio",MODE_PRIVATE).getInt("facebook_followers",0);
-        return card("CHANNEL PERFORMANCE • LOCAL SNAPSHOT", "YouTube: "+ytViews+" views • "+ytSubs+" subscribers\\nFacebook: "+fbViews+" views • "+fbFollowers+" followers\\nEnter/update metrics in Channel Performance. Live platform sync is not connected yet.");
+        return card("CHANNEL PERFORMANCE • LOCAL SNAPSHOT", "YouTube: "+ytViews+" views • "+ytSubs+" subscribers\nFacebook: "+fbViews+" views • "+fbFollowers+" followers\nEnter/update metrics in Channel Performance. Live platform sync is not connected yet.");
     }
 
     private void channelPerformance() {
@@ -99,7 +100,8 @@ public class MainActivity extends Activity {
         EditText e=new EditText(this);e.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);e.setHint(hint);e.setText(String.valueOf(value));e.setTextColor(text);e.setHintTextColor(muted);return e;
     }
     private int parseMetric(EditText e) { try { return Math.max(0,Integer.parseInt(e.getText().toString().trim())); } catch(Exception ex) { return 0; } }
-\n    private void bmoSettings() {
+
+    private void bmoSettings() {
         LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(20,8,20,0);
         TextView info = label("Enter the HTTPS base URL for BMO's shared backend service. This app will test /health and call /v1/creator/assist when that API exists. No BMO app-to-app local scraping.",13,muted,false);
         EditText endpoint = new EditText(this); endpoint.setSingleLine(true); endpoint.setHint("https://your-bmo-service.example"); endpoint.setText(bmo.getBaseUrl()); endpoint.setTextColor(text); endpoint.setHintTextColor(muted);
