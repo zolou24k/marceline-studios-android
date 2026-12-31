@@ -14,14 +14,14 @@ for category in ["RESEARCH", "TEXT_MODEL", "IMAGE_GENERATION", "VIDEO_GENERATION
                  "EDITING_RENDER", "ANALYSIS_QC", "STORAGE", "ANALYTICS", "RELEASE"]:
     assert category in registry, f"plugin category missing: {category}"
 assert "zeroCostMode = true" in registry
-assert "Paid, quota, or unknown enabled plugins" in registry
+assert "Zero-cost policy blocks paid, quota, or unknown enabled plugins" in registry
 assert "Social release plugins remain locked" in registry
 assert "MAX_ATTEMPTS_PER_STAGE=3" in pipeline
 assert "idempotencyKey" in pipeline and "isCapsuleEligible" in pipeline
 assert "releaseApproved" in pipeline and "allowPaidFallback" in pipeline
 assert "sha256" in qc and "fullBackendQcPassed" in qc
 assert "duplicateDetected" in qc and "rightsMetadataPresent" in qc
-assert "continuityReference" in manifest and "targetDurationSeconds" in manifest
+assert "continuityReference" in pipeline and "targetDurationSeconds" in manifest
 assert schema["properties"]["category"]["enum"]
 assert schema["properties"]["permissions"]["items"]["enum"]
 assert schema["properties"]["costPolicy"]["properties"]["mode"]["enum"]
