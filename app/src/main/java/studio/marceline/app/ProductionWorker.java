@@ -23,7 +23,7 @@ public final class ProductionWorker extends Worker {
             Context context = getApplicationContext();
             try {
                 produceOne(context);
-                if (Autopilot.autoUpload(context)) uploadOne(context);
+                if (Autopilot.enabled(context) && Autopilot.autoUpload(context)) uploadOne(context);
             } catch (Exception error) {
                 Autopilot.note(context, "Problem: " + error.getMessage());
             }
