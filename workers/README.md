@@ -4,7 +4,7 @@ This worker implements a first runnable production segment: an ordered shot mani
 
 ## Run
 
-Requires Python 3.10+ and FFmpeg installed on the worker host.
+Requires Python 3.10+ plus FFmpeg and FFprobe installed on the worker host (FFprobe is normally bundled with FFmpeg).
 
 Create `project.json` beside the referenced images:
 
@@ -26,7 +26,7 @@ Then run:
 python3 workers/local_manifest_renderer.py project.json output/final.mp4
 ```
 
-The worker reports output size, SHA-256, shot count, and honest pipeline status. Its QC is currently basic file-integrity validation only. The generated video uses stills as a slideshow; it is not full AI text-to-video, animated character generation, voiceover, music, captioning, story continuity analysis, or platform-ready editorial QC.
+The worker reports output size, SHA-256, shot count, and honest pipeline status. After rendering, FFprobe validates that the file can be parsed, has a video stream, plausible dimensions, a positive duration, and a plausible size. QC reports stream counts, codec, dimensions, duration, and size; it is technical media validation, not editorial/creator quality review. The generated video uses stills as a slideshow; it is not full AI text-to-video, animated character generation, voiceover, music, captioning, story continuity analysis, or platform-ready editorial QC.
 
 ## Safety and current limits
 
