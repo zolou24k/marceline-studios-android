@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://marceline.studio/schemas/plugin.schema.json",
+  "title": "Marceline Studio Plugin Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "name",
+    "category",
+    "entrypoint",
+    "capabilities",
+    "permissions",
+    "license",
+    "execution",
+    "costPolicy"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([+-][a-zA-Z0-9.-]+)?$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "category": {
+      "enum": [
+        "research",
+        "text-model",
+        "image-generation",
+        "video-generation",
+        "audio",
+        "editing-render",
+        "analysis-qc",
+        "storage",
+        "analytics",
+        "release"
+      ]
+    },
+    "entrypoint": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "supportedStages": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "research",
+          "idea",
+          "script",
+          "director-contract",
+          "storyboard",
+          "shot-generation",
+          "take-selection",
+          "assembly",
+          "qc",
+          "capsule",
+          "analytics",
+          "release"
+        ]
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9._-]{1,63}$"
+      }
+    },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "read-project",
+          "write-artifacts",
+          "read-media",
+          "write-media",
+          "network-provider",
+          "network-research",
+          "run-renderer",
+          "access-secret-reference",
+          "platform-release"
+        ]
+      }
+    },
+    "license": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "spdx",
+        "sourceUrl",
+        "reviewStatus"
+      ],
+      "properties": {
+        "spdx": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceUrl": {
+          "type": "string",
+          "format": "uri"
+        },
+        "reviewStatus": {
+          "enum": [
+            "unreviewed",
+            "approved",
+            "restricted",
+            "rejected"
+          ]
+        }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runtime",
+        "timeoutSeconds",
+        "maxOutputBytes",
+        "sandboxed"
+      ],
+      "properties": {
+        "runtime": {
+          "enum": [
+            "android",
+            "server",
+            "container",
+            "remote-provider",
+            "manual"
+          ]
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "maxOutputBytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 10737418240
+        },
+        "sandboxed": {
+          "type": "boolean"
+        },
+        "networkAllowlist": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "format": "hostname"
+          }
+        }
+      }
+    },
+    "costPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "estimatedCostUsdPerRun"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "free",
+            "quota",
+            "paid",
+            "unknown"
+          ]
+        },
+        "estimatedCostUsdPerRun": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "requiresExplicitApproval": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "secretRefs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9._/-]{1,128}$"
+      }
+    },
+    "healthCheck": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "idempotent": {
+      "type": "boolean",
+      "default": false
+    },
+    "supportsCancellation": {
+      "type": "boolean",
+      "default": false
+    },
+    "requiresHumanApproval": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}
