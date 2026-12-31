@@ -26,6 +26,30 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda:f.read(1024*1024),b""):h.update(chunk)
     return h.hexdigest()
 
+def validate_output(path: Path, ffprobe: str="ffprobe") -> dict:
+    """Check that rendered media has a readable video stream and plausible metadata."""
+    if shutil.which(ffprobe) is None:
+        raise WorkerError("FFprobe not found; install it alongside FFmpeg for media QC.")
+    cmd=[ffprobe,"-v","error","-show_entries","format=duration,size:stream=codec_type,codec_name,width,height","-of","json",str(path)]
+    result=subprocess.run(cmd,capture_output=True,text=True,timeout=60)
+    if result.returncode: raise WorkerError("FFprobe could not read output: "+result.stderr[-1000:])
+    try: data=json.loads(result.stdout)
+    except json.JSONDecodeError as e: raise WorkerError("FFprobe returned invalid metadata.") from e
+    streams=data.get("streams",[])
+    video=[s for s in streams if s.get("codec_type")=="video"]
+    if not video: raise WorkerError("QC failed: output has no video stream.")
+    fmt=data.get("format",{})
+    try: duration=float(fmt.get("duration",0));size=int(fmt.get("size",0))
+    except (TypeError,ValueError): raise WorkerError("QC failed: invalid duration or size metadata.")
+    if duration<=0 or size<1024: raise WorkerError("QC failed: duration or file size is invalid.")
+    first=video[0]
+    if int(first.get("width",0))<64 or int(first.get("height",0))<64:
+        raise WorkerError("QC failed: video dimensions are implausibly small.")
+    return {"status":"passed","duration_seconds":round(duration,3),"bytes":size,
+            "video_codec":first.get("codec_name","unknown"),"width":first.get("width"),
+            "height":first.get("height"),"video_streams":len(video),
+            "audio_streams":sum(1 for s in streams if s.get("codec_type")=="audio")}
+
 def render(manifest_path: Path, output_path: Path, ffmpeg: str="ffmpeg") -> dict:
     manifest=load_manifest(manifest_path);base=manifest_path.resolve().parent
     for shot in manifest["shots"]:
