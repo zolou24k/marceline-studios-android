@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 registry = (ROOT / "app/src/main/java/studio/marceline/app/StudioPluginRegistry.java").read_text()
 pipeline = (ROOT / "app/src/main/java/studio/marceline/app/ProductionPipeline.java").read_text()
 qc = (ROOT / "app/src/main/java/studio/marceline/app/VideoQualityGate.java").read_text()
-manifest = (ROOT / "app/src/main/java/studio/marceline/app/ShotManifest.java").read_text()
+manifest = (ROOT / "app/src/main/java/studio/marceline/app/ShotManifest.java").read_text()\njournal = (ROOT / "app/src/main/java/studio/marceline/app/PersistentProductionJournal.java").read_text()
 schema = json.loads((ROOT / "schemas/marceline-plugin.schema.json").read_text())
 
 for category in ["RESEARCH", "TEXT_MODEL", "IMAGE_GENERATION", "VIDEO_GENERATION", "AUDIO",
@@ -22,7 +22,7 @@ assert "releaseApproved" in pipeline and "allowPaidFallback" in pipeline
 assert "sha256" in qc and "fullBackendQcPassed" in qc
 assert "duplicateDetected" in qc and "rightsMetadataPresent" in qc
 assert "continuityReference" in pipeline and "targetDurationSeconds" in manifest
-assert schema["properties"]["category"]["enum"]
+assert "SharedPreferences" in journal and ".commit()" in journal\nassert "idempotencyKey" in journal and "claimNext()" in journal\nassert "MAX_JOB_ATTEMPTS = 3" in journal and "RETRY_WAIT" in journal\nassert "checkpoint" in journal and "JobState.COMPLETE" in journal\nassert "capsuleEligibleCount() {return 0;}" in journal, "Queue records must never count as finished capsule videos"\nassert schema["properties"]["category"]["enum"]
 assert schema["properties"]["permissions"]["items"]["enum"]
 assert schema["properties"]["costPolicy"]["properties"]["mode"]["enum"]
-print("Pipeline contracts passed: plugin types, $0 default, paid/release gates, retry cap, idempotency, capsule QC, checksum and shot continuity.")
+print("Pipeline contracts passed: plugin types, $0 default, paid/release gates, retry cap, idempotency, capsule QC, checksum, shot continuity, durable local journal, idempotent enqueue, retry and checkpoint policy.")
