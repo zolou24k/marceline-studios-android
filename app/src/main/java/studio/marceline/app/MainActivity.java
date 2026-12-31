@@ -24,13 +24,13 @@ public class MainActivity extends Activity {
     private LinearLayout root;
     private BmoSharedBrainClient bmo;
     private VideoCapsuleStore capsule;
-    private SupabaseStudioClient cloud;
+    private SupabaseStudioClient cloud;\n    private PersistentProductionJournal productionJournal;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         bmo = new BmoSharedBrainClient(this);
         capsule = new VideoCapsuleStore(this);
-        cloud = new SupabaseStudioClient(this);
+        cloud = new SupabaseStudioClient(this);\n        productionJournal = new PersistentProductionJournal(this);
         loadIdeas();
         loadQueue();
         buildDashboard();
@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         root.addView(button("Channel performance • Views & growth", this::channelPerformance));
         root.addView(button("Cloud studio • account & production jobs", this::cloudStudio));
         root.addView(button("Storage capsule • 4,000 video target", this::showCapsule));
-        root.addView(button("Production queue", this::showQueue));
+        root.addView(button("Production queue", this::showQueue));\n        root.addView(button("Persistent production journal", this::showProductionJournal));
         root.addView(button("+ Queue a production task", this::addQueueTask));
         root.addView(button("Connect to BMO shared brain", this::bmoSettings));
         root.addView(label(bmo.isConfigured() ? "BMO endpoint saved • connection not yet verified" : "BMO shared brain: not configured",13,muted,false));
