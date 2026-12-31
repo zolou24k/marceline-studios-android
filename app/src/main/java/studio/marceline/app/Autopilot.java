@@ -25,10 +25,18 @@ final class Autopilot {
     static int perDay(Context c) { return prefs(c).getInt("per_day", 2); }
     static boolean autoUpload(Context c) { return prefs(c).getBoolean("auto_upload", false); }
 
-    static void save(Context c, boolean enabled, int perDay, boolean autoUpload) {
-        prefs(c).edit().putBoolean("enabled", enabled).putInt("per_day", Math.max(1, Math.min(10, perDay)))
-                .putBoolean("auto_upload", autoUpload).apply();
+    static boolean autoFacebook(Context c) { return prefs(c).getBoolean("auto_facebook", false); }
+    static boolean batches(Context c) { return prefs(c).getBoolean("batches", false); }
+    static int batchSize(Context c) { return prefs(c).getInt("batch_size", 1); }
+    static boolean autoPost(Context c, String lane) { return Lanes.FACEBOOK.equals(lane) ? autoFacebook(c) : autoUpload(c); }
+    static boolean batchesWanted(Context c) { return enabled(c) && batches(c) && (autoUpload(c) || autoFacebook(c)); }
+
+    static void save(Context c, boolean enabled, int perDay, boolean autoUpload, boolean autoFacebook, boolean batches, int batchSize) {
+        prefs(c).edit().putBoolean("enabled", enabled).putInt("per_day", Math.max(1, Math.min(20, perDay)))
+                .putBoolean("auto_upload", autoUpload).putBoolean("auto_facebook", autoFacebook)
+                .putBoolean("batches", batches).putInt("batch_size", Math.max(1, Math.min(10, batchSize))).apply();
         schedule(c);
+        PostWorker.schedule(c, ExistingWorkPolicy.REPLACE);
     }
 
     static void schedule(Context c) {
@@ -47,13 +55,13 @@ final class Autopilot {
 
     private static String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()); }
 
-    static int madeToday(Context c) {
-        return today().equals(prefs(c).getString("day", "")) ? prefs(c).getInt("made", 0) : 0;
+    static int madeToday(Context c, String lane) {
+        return today().equals(prefs(c).getString("day_" + lane, "")) ? prefs(c).getInt("made_" + lane, 0) : 0;
     }
 
-    static void countOne(Context c) {
-        int made = madeToday(c) + 1;
-        prefs(c).edit().putString("day", today()).putInt("made", made).apply();
+    static void countOne(Context c, String lane) {
+        int made = madeToday(c, lane) + 1;
+        prefs(c).edit().putString("day_" + lane, today()).putInt("made_" + lane, made).apply();
     }
 
     static void note(Context c, String message) {

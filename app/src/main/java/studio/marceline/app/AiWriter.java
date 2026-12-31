@@ -57,7 +57,20 @@ final class AiWriter {
     }
 
     ScriptPackage writeScript(String idea) throws Exception {
-        return ScriptPackage.parse(complete(ScriptPackage.SYSTEM_PROMPT, "Write the video for this idea:\n" + idea));
+        return writeScript(idea, Lanes.YOUTUBE);
+    }
+
+    ScriptPackage writeScript(String idea, String lane) throws Exception {
+        boolean money = Lanes.FACEBOOK.equals(lane);
+        ScriptPackage script = ScriptPackage.parse(complete(ScriptPackage.SYSTEM_PROMPT + (money ? Lanes.MONEY_RULES : ""),
+                "Write the video for this idea:\n" + idea));
+        return money ? Lanes.withDisclaimer(script) : script;
+    }
+
+    String newMoneyIdea(List<String> recentTitles) throws Exception {
+        return complete("You plan short educational videos. Reply with one video idea as a single plain sentence. No lists, no quotes."
+                        + Lanes.MONEY_RULES,
+                "Already made, do not repeat: " + recentTitles).trim().replaceAll("[\\r\\n]+", " ");
     }
 
     String newIdea(List<String> trends, List<String> recentTitles) throws Exception {

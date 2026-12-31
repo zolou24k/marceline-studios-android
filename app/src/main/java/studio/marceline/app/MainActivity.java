@@ -6,7 +6,6 @@ import android.net.Uri;
 import java.io.File;
 import android.app.AlertDialog;
 import android.os.Bundle;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -18,7 +17,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 
 public class MainActivity extends Activity {
-    private final int bg = Color.rgb(16,16,24), panel = Color.rgb(29,27,40), text = Color.rgb(244,240,250), muted = Color.rgb(174,165,190), accent = Color.rgb(183,140,255);
+    private final int bg = Theme.BG, panel = Theme.PANEL, text = Theme.TEXT, muted = Theme.MUTED, accent = Theme.LAVENDER;
     private final ArrayList<String> ideaList = new ArrayList<>();
     private final ArrayList<String> queueList = new ArrayList<>();
     private LinearLayout root;
@@ -37,6 +36,7 @@ public class MainActivity extends Activity {
         loadQueue();
         buildDashboard();
         Autopilot.schedule(this);
+        PostWorker.schedule(this, androidx.work.ExistingWorkPolicy.KEEP);
     }
 
     private TextView label(String value, int size, int color, boolean bold) {
@@ -47,47 +47,157 @@ public class MainActivity extends Activity {
     }
 
     private Button button(String value, Runnable action) {
-        Button b = new Button(this); b.setText(value); b.setTextColor(text);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(accent));
+        return styled(value, action, Theme.PANEL, Theme.PANEL_EDGE);
+    }
+
+    private Button styled(String value, Runnable action, int fill, int edge) {
+        Button b = new Button(this); b.setText(value); b.setTextColor(text); b.setAllCaps(false); b.setTextSize(15);
+        b.setBackground(Theme.pressable(this, fill, edge));
+        b.setStateListAnimator(null);
+        b.setMinHeight(Theme.dp(this,52));
+        b.setPadding(Theme.dp(this,12),Theme.dp(this,8),Theme.dp(this,12),Theme.dp(this,8));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
+        p.setMargins(0,Theme.dp(this,8),0,0); b.setLayoutParams(p);
         b.setOnClickListener(v -> action.run()); return b;
     }
 
-    private void buildDashboard() {
-        ScrollView scroll = new ScrollView(this); scroll.setBackgroundColor(bg);
-        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(22,28,22,28); scroll.addView(root);
+    /** Two buttons side by side; they share the height of the taller one. */
+    private void tiles(Button left, Button right) {
+        LinearLayout row = new LinearLayout(this);
+        for (Button b : new Button[]{left, right}) {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1);
+            p.setMargins(b==left?0:Theme.dp(this,4), Theme.dp(this,8), b==left?Theme.dp(this,4):0, 0);
+            b.setMinHeight(Theme.dp(this,68));
+            row.addView(b, p);
+        }
+        root.addView(row);
+    }
+
+    private void section(String name) {
+        TextView v = label(name,12,Theme.CANDLE,true); v.setLetterSpacing(.2f);
+        v.setPadding(Theme.dp(this,4),Theme.dp(this,18),0,0); root.addView(v);
+    }
+
+    private ScrollView screen() {
+        ScrollView scroll = new ScrollView(this); scroll.setBackgroundColor(bg); scroll.setClipToPadding(false);
+        root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        int side = Theme.dp(this,16); root.setPadding(side,side,side,side*2); scroll.addView(root);
         keepClearOfSystemBars(scroll);
-        root.addView(label("MARCELINE  /  STUDIOS",12,accent,true));
-        root.addView(label("Your creator command center",27,text,true));
-        root.addView(label("Independent studio • Android "+versionName(),14,muted,false));
-        root.addView(button("▶ Make a video",this::makeVideo));
-        root.addView(button("Video library & YouTube upload", this::showCapsule));
-        root.addView(button("Autopilot", this::autopilotSettings));
-        root.addView(button("+ Add an idea", this::addIdea));
-        root.addView(button("View idea desk", this::showIdeas));
-        root.addView(button("Production jobs", this::showProductionJournal));
-        root.addView(button("Connect YouTube", this::connectYouTube));
-        root.addView(button("AI writer setup", this::aiSettings));
-        root.addView(button("Connect to BMO", this::bmoSettings));
-        root.addView(button("Creator assist", this::creatorAssist));
-        root.addView(button("40-video launch tracker", this::launchTracker));
-        root.addView(button("Channel performance • Views & growth", this::channelPerformance));
-        root.addView(button("Cloud studio account", this::cloudStudio));
-        root.addView(button("Simple task list", this::showQueue));
-        root.addView(card("STUDIO STATUS", new AiWriter(this).describe()
-            +"\nAutopilot: "+(Autopilot.enabled(this)?"on, up to "+Autopilot.perDay(this)+" a day":"off")
-            +"\nAutomatic upload: "+(Autopilot.autoUpload(this)?"on":"off")
-            +"\nLast run: "+Autopilot.lastNote(this)));
+        return scroll;
+    }
+
+    private void buildDashboard() {
+        ScrollView scroll = screen();
+        root.addView(new HeroView(this));
+        Button create = styled("▶ Make a video",this::makeVideo,Theme.WINE,Theme.CRIMSON);
+        create.setTextSize(19); create.setMinHeight(Theme.dp(this,64)); root.addView(create);
+        int ready = 0; for (String[] step : setupSteps()) if (step[2].equals("yes")) ready++;
+        int total = setupSteps().length;
+        if (ready < total) root.addView(styled("Finish setup: "+ready+" of "+total+" ready",this::showSetup,Theme.PANEL,Theme.CANDLE));
+        root.addView(card("TONIGHT IN THE STUDIO", queueLine()
+            +"\nAutopilot: "+(Autopilot.enabled(this)?"on, up to "+Autopilot.perDay(this)+" a day per lane":"off")
+            +"\nPosting: "+postingLine()
+            +"\nLast: "+Autopilot.lastNote(this)));
+        section("CREATE");
+        tiles(button("+ Add an idea", this::addIdea), button("View idea desk", this::showIdeas));
+        tiles(button("Autopilot", this::autopilotSettings), button("Creator assist", this::creatorAssist));
+        section("LIBRARY");
+        tiles(button("Video library", this::showCapsule), button("Production jobs", this::showProductionJournal));
+        section("CHANNELS");
+        tiles(button("Channel performance", this::channelPerformance), button("40-video tracker", this::launchTracker));
         root.addView(channelSummaryCard());
+        section("MORE");
+        tiles(button("Setup", this::showSetup), button("Simple task list", this::showQueue));
+        root.addView(button("Cloud studio account", this::cloudStudio));
+        root.addView(label("Android build "+versionName(),12,muted,false));
         setContentView(scroll);
     }
 
+    private String queueLine() {
+        try {
+            int waiting = productionJournal.count(PersistentProductionJournal.JobState.QUEUED)
+                + productionJournal.count(PersistentProductionJournal.JobState.RETRY_WAIT);
+            int running = productionJournal.count(PersistentProductionJournal.JobState.RUNNING);
+            return "Queue: "+running+" being made, "+waiting+" waiting • "+capsule.listVideos().size()+" videos saved";
+        } catch (Exception e) { return "Queue could not be read."; }
+    }
+
+    private String postingLine() {
+        String where = Autopilot.autoUpload(this) ? (Autopilot.autoFacebook(this) ? "YouTube and Facebook" : "YouTube")
+            : Autopilot.autoFacebook(this) ? "Facebook" : "";
+        if (where.isEmpty() || !Autopilot.enabled(this)) return "only when you tap";
+        return where + (Autopilot.batches(this) ? " at 9:00 AM and 2:30 PM Eastern" : " as videos are made");
+    }
 
     private LinearLayout channelSummaryCard() {
-        int ytViews=getSharedPreferences("studio",MODE_PRIVATE).getInt("youtube_views",0);
-        int fbViews=getSharedPreferences("studio",MODE_PRIVATE).getInt("facebook_views",0);
-        int ytSubs=getSharedPreferences("studio",MODE_PRIVATE).getInt("youtube_subscribers",0);
-        int fbFollowers=getSharedPreferences("studio",MODE_PRIVATE).getInt("facebook_followers",0);
-        return card("CHANNEL PERFORMANCE • LOCAL SNAPSHOT", "YouTube: "+ytViews+" views • "+ytSubs+" subscribers\nFacebook: "+fbViews+" views • "+fbFollowers+" followers\nEnter/update metrics in Channel Performance. Live platform sync is not connected yet.");
+        android.content.SharedPreferences p=getSharedPreferences("studio",MODE_PRIVATE);
+        long synced=p.getLong("youtube_synced",0);
+        return card("CHANNEL NUMBERS", "YouTube: "+p.getInt("youtube_views",0)+" views • "+p.getInt("youtube_subscribers",0)+" subscribers"
+            +"\nFacebook: "+p.getInt("facebook_views",0)+" views • "+p.getInt("facebook_followers",0)+" followers"
+            +"\n"+(synced==0?"Typed in by you until YouTube numbers are connected.":"YouTube synced "+new java.text.SimpleDateFormat("MMM d h:mm a",java.util.Locale.US).format(new java.util.Date(synced))));
+    }
+
+    /** name, explanation, "yes" when done */
+    private String[][] setupSteps() {
+        Facebook facebook = new Facebook(this);
+        AiWriter writer = new AiWriter(this);
+        boolean signed = AppSignature.OWNER_SHA1.equals(AppSignature.sha1(this));
+        return new String[][]{
+            {"Permanent signing key", signed?"This build is signed with your key.":"Add the two secrets on GitHub, build again, then install that build. YouTube sign-in needs it.", signed?"yes":"no"},
+            {"YouTube", YouTube.connected(this)?"Connected. Uploads are "+YouTube.privacy(this)+".":"Sign in and choose who can see uploads.", YouTube.connected(this)?"yes":"no"},
+            {"AI writer", writer.isConfigured()?writer.describe():"Paste a key, or connect BMO. Without it your own words are read aloud.", writer.isConfigured()?"yes":"no"},
+            {"Facebook Page", facebook.isConnected()?"Saved: "+(facebook.pageName().isEmpty()?facebook.pageId():facebook.pageName()):"Paste your Page ID and Page access token.", facebook.isConnected()?"yes":"no"},
+        };
+    }
+
+    private void showSetup() {
+        setContentView(screen());
+        root.addView(label("SETUP",22,accent,true));
+        root.addView(button("← Back to studio",this::buildDashboard));
+        String[][] steps = setupSteps();
+        for (int i=0;i<steps.length;i++) {
+            root.addView(card((steps[i][2].equals("yes")?"✓ ":"○ ")+steps[i][0], steps[i][1]));
+            if (i==0) root.addView(button("Copy this build's SHA-1",()->{
+                android.content.ClipboardManager board=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                board.setPrimaryClip(android.content.ClipData.newPlainText("SHA-1",AppSignature.sha1(this)));
+                toast("Copied "+AppSignature.sha1(this));
+            }));
+            if (i==1) root.addView(button("Connect YouTube",this::connectYouTube));
+            if (i==2) { root.addView(button("AI writer setup",this::aiSettings)); root.addView(button("Connect to BMO",this::bmoSettings)); }
+            if (i==3) root.addView(button("Facebook Page setup",this::facebookSettings));
+        }
+        root.addView(card("VOICE","Videos are read by your phone's text-to-speech voice. Pick the one you like in its settings."));
+        root.addView(button("Voice settings",()->{
+            try { startActivity(new Intent("com.android.settings.TTS_SETTINGS")); }
+            catch(Exception e) { toast("Open Settings and search for Text-to-speech."); }
+        }));
+        root.addView(card("BACKGROUND WORK","If Autopilot runs late, set this app's battery use to Unrestricted."));
+        root.addView(button("App settings",()->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package",getPackageName(),null)))));
+    }
+
+    private void facebookSettings() {
+        Facebook facebook = new Facebook(this);
+        EditText id=field("Page ID (numbers)",facebook.pageId(),false);
+        EditText token=field("Page access token (blank keeps the saved one)","",true);
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("Facebook Page")
+            .setView(form("Videos you post go public on this Page. The token is encrypted on this phone. Steps are in docs/SETUP.md.",id,token))
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Save & test",(d,w)->{
+                try { facebook.save(id.getText().toString(),token.getText().toString()); } catch(Exception e) { toast(e.getMessage()); return; }
+                new Thread(()->{
+                    try {
+                        org.json.JSONObject page=facebook.check();
+                        if(page.has("followers_count")) getSharedPreferences("studio",MODE_PRIVATE).edit().putInt("facebook_followers",page.optInt("followers_count")).apply();
+                        runOnUiThread(()->{message("Facebook Page found",page.optString("name")+"\nPosting permission is checked on the first upload.");showSetup();});
+                    } catch(Exception e) { runOnUiThread(()->message("Facebook did not accept that",String.valueOf(e.getMessage()))); }
+                }).start();
+            });
+        if(facebook.isConnected()) dialog.setNeutralButton("Disconnect",(d,w)->{
+            try { facebook.disconnect(); } catch(Exception e) { toast(e.getMessage()); }
+            showSetup();
+        });
+        dialog.show();
     }
 
     private void cloudStudio() {
@@ -158,7 +268,7 @@ public class MainActivity extends Activity {
     }
 
     private void showProductionJournal() {
-        root.removeAllViews();
+        setContentView(screen());
         root.addView(label("PERSISTENT PRODUCTION JOURNAL",22,accent,true));
         root.addView(button("← Back to studio",this::buildDashboard));
         try {
@@ -180,30 +290,62 @@ public class MainActivity extends Activity {
         } catch(Exception e) {
             root.addView(label("Journal error: "+e.getMessage(),14,muted,false));
         }
-        setContentView((android.view.View)root.getParent());
+    }
+
+    private static String where(String name, String state, String id) {
+        return Library.UPLOADED.equals(state)?"On "+name+": "+id
+            :Library.UPLOADING.equals(state)?name+" upload was interrupted. Check "+name+" before retrying.":"Not on "+name;
     }
 
     private void showCapsule() {
-        root.removeAllViews();
+        setContentView(screen());
         java.util.List<File> videos=capsule.listVideos();
         root.addView(label("VIDEO LIBRARY",22,accent,true));
         root.addView(button("← Back to studio",this::buildDashboard));
         root.addView(button("Refresh",this::showCapsule));
-        root.addView(card("INVENTORY",videos.size()+" / 4,000 videos\nStored size: "+formatBytes(capsule.totalBytes())+"\nKept privately on this phone"));
+        long free=getFilesDir().getUsableSpace();
+        root.addView(card("INVENTORY",videos.size()+" / 4,000 videos\nStored size: "+formatBytes(capsule.totalBytes())
+            +"\nFree on phone: "+formatBytes(free)+(free<500L*1024*1024?"\nSpace is getting low.":"")));
         root.addView(button("Import finished video from device",this::importCapsuleVideo));
         if(videos.isEmpty()) root.addView(label("No videos yet. Tap Make a video on the home screen.",15,muted,false));
         for(File file:videos) {
             org.json.JSONObject info=Library.info(file);
-            String upload=info.optString("upload");
-            String state=Library.UPLOADED.equals(upload)?"On YouTube: "+info.optString("youtube_id")
-                :Library.UPLOADING.equals(upload)?"Upload interrupted. Check YouTube before retrying.":"Not uploaded";
-            root.addView(card(info.optString("title",file.getName()),formatBytes(file.length())+"\n"+state));
-            root.addView(button("▶ Play",()->play(file)));
-            if(!Library.UPLOADED.equals(upload)) root.addView(button("Upload to YouTube",()->confirmUpload(file)));
+            String lane=info.optString("lane");
+            boolean forYouTube=!Lanes.FACEBOOK.equals(lane), forFacebook=!Lanes.YOUTUBE.equals(lane);
+            String state=formatBytes(file.length());
+            if(forYouTube) state+="\n"+where("YouTube",info.optString("upload"),info.optString("youtube_id"));
+            if(forFacebook) state+="\n"+where("Facebook",info.optString("fb_upload"),info.optString("facebook_id"));
+            root.addView(card(info.optString("title",file.getName()),state));
+            tiles(button("▶ Play",()->play(file)), button("Save to phone",()->export(file)));
+            if(forYouTube&&!Library.UPLOADED.equals(info.optString("upload"))) root.addView(button("Upload to YouTube",()->confirmUpload(file)));
+            if(forFacebook&&!Library.UPLOADED.equals(info.optString("fb_upload"))) root.addView(button("Post to Facebook",()->confirmFacebook(file)));
             root.addView(button("Delete",()->new AlertDialog.Builder(this).setTitle("Delete this video?")
                 .setPositiveButton("Delete",(d,w)->{Library.sidecar(file).delete();file.delete();showCapsule();}).setNegativeButton("Keep",null).show()));
         }
-        setContentView((android.view.View)root.getParent());
+    }
+
+    private void export(File file) {
+        getSharedPreferences("studio",MODE_PRIVATE).edit().putString("export",file.getName()).apply();
+        Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.setType("video/mp4");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.putExtra(Intent.EXTRA_TITLE,file.getName());
+        startActivityForResult(intent,4300);
+    }
+
+    private void confirmFacebook(File file) {
+        if(!new Facebook(this).isConnected()) { facebookSettings(); return; }
+        new AlertDialog.Builder(this).setTitle("Post to Facebook?")
+            .setMessage(Library.info(file).optString("title",file.getName())+"\n\nThis publishes publicly on your Page.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Post",(d,w)->{
+                toast("Uploading…");
+                new Thread(()->{
+                    try {
+                        String id=Publisher.facebook(this,file);
+                        runOnUiThread(()->{message("Posted","Facebook video ID: "+id);showCapsule();});
+                    } catch(Exception e) { runOnUiThread(()->message("Facebook post failed",String.valueOf(e.getMessage()))); }
+                }).start();
+            }).show();
     }
 
     private void play(File file) {
@@ -229,6 +371,8 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
         if(requestCode==4200) { finishYouTubeConnection(resultCode,data); return; }
+        if(requestCode==4201) { finishStats(data); return; }
+        if(requestCode==4300) { if(resultCode==RESULT_OK&&data!=null&&data.getData()!=null) writeExport(data.getData()); return; }
         if(requestCode!=4100 || resultCode!=RESULT_OK || data==null || data.getData()==null) return;
         Uri uri=data.getData();
         toast("Importing…");
@@ -257,7 +401,7 @@ public class MainActivity extends Activity {
     private void channelPerformance() {
         android.content.SharedPreferences p=getSharedPreferences("studio",MODE_PRIVATE);
         LinearLayout box=new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(18,8,18,0);
-        box.addView(label("Channel growth snapshot • manually entered until official platform analytics are connected",13,muted,false));
+        box.addView(label("YouTube views and subscribers can sync from your channel. Type the other numbers yourself.",13,muted,false));
         EditText yv=metricField("YouTube total views",p.getInt("youtube_views",0));
         EditText ys=metricField("YouTube subscribers",p.getInt("youtube_subscribers",0));
         EditText yl=metricField("YouTube likes",p.getInt("youtube_likes",0));
@@ -267,7 +411,9 @@ public class MainActivity extends Activity {
         EditText fl=metricField("Facebook reactions / likes",p.getInt("facebook_likes",0));
         EditText fc=metricField("Facebook comments",p.getInt("facebook_comments",0));
         box.addView(yv);box.addView(ys);box.addView(yl);box.addView(yc);box.addView(fv);box.addView(ff);box.addView(fl);box.addView(fc);
-        new AlertDialog.Builder(this).setTitle("Channel performance").setView(box).setNegativeButton("Cancel",null).setPositiveButton("Save snapshot",(d,w)->{
+        ScrollView holder=new ScrollView(this); holder.addView(box);
+        new AlertDialog.Builder(this).setTitle("Channel performance").setView(holder).setNegativeButton("Cancel",null)
+            .setNeutralButton("Sync YouTube",(d,w)->syncYouTube()).setPositiveButton("Save snapshot",(d,w)->{
             p.edit().putInt("youtube_views",parseMetric(yv)).putInt("youtube_subscribers",parseMetric(ys)).putInt("youtube_likes",parseMetric(yl)).putInt("youtube_comments",parseMetric(yc)).putInt("facebook_views",parseMetric(fv)).putInt("facebook_followers",parseMetric(ff)).putInt("facebook_likes",parseMetric(fl)).putInt("facebook_comments",parseMetric(fc)).apply();
             buildDashboard(); Toast.makeText(this,"Channel snapshot saved. Values are not live platform data.",Toast.LENGTH_LONG).show();
         }).show();
@@ -326,20 +472,24 @@ public class MainActivity extends Activity {
             .setPositiveButton("Save",(d,w)->{
                 String address=url.getText().toString().trim();
                 if(!Http.isAllowed(address)) { toast("The address must start with https://"); return; }
-                try { writer.save(address,model.getText().toString(),key.getText().toString()); buildDashboard(); }
+                try { writer.save(address,model.getText().toString(),key.getText().toString()); showSetup(); }
                 catch(Exception e) { toast(e.getMessage()); }
             }).show();
     }
 
     private void makeVideo() {
         EditText idea=new EditText(this);idea.setMinLines(3);idea.setHint("What should the video be about?");idea.setTextColor(text);idea.setHintTextColor(muted);
+        android.widget.CheckBox money=new android.widget.CheckBox(this);money.setText("Facebook money lesson");money.setTextColor(text);
         String note=new AiWriter(this).isConfigured()?"The AI writer turns this into a script."
-            :"No AI writer yet: your own words will be read aloud, one sentence per scene.";
-        new AlertDialog.Builder(this).setTitle("Make a video").setMessage(note).setView(idea).setNegativeButton("Cancel",null)
+            :"No AI writer yet: your own words are read aloud, one sentence per scene. Type a few sentences.";
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(36,12,36,0);
+        box.addView(label(note,13,muted,false));box.addView(idea);box.addView(money);
+        new AlertDialog.Builder(this).setTitle("Make a video").setView(box).setNegativeButton("Cancel",null)
             .setPositiveButton("Make it",(d,w)->{
                 String value=idea.getText().toString().trim();if(value.isEmpty()) return;
                 try {
-                    productionJournal.enqueue(java.util.UUID.randomUUID().toString(),"video",value);
+                    String key=(money.isChecked()?Lanes.FACEBOOK_KEY:"")+java.util.UUID.randomUUID();
+                    productionJournal.enqueue(key,"video",value);
                     Autopilot.runNow(this);
                     showProductionJournal();
                     toast("Making your video. Tap Refresh to follow it.");
@@ -347,18 +497,64 @@ public class MainActivity extends Activity {
             }).show();
     }
 
+    private android.widget.CheckBox check(String value,boolean on) {
+        android.widget.CheckBox c=new android.widget.CheckBox(this);c.setText(value);c.setTextColor(text);c.setChecked(on);return c;
+    }
+
     private void autopilotSettings() {
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(36,12,36,0);
-        box.addView(label("Checks about every 2 hours and makes videos from your unused ideas. With an AI writer it also invents ideas from public trends.",13,muted,false));
-        android.widget.CheckBox on=new android.widget.CheckBox(this);on.setText("Autopilot on");on.setTextColor(text);on.setChecked(Autopilot.enabled(this));
-        EditText count=field("Videos per day (1-10)",String.valueOf(Autopilot.perDay(this)),false);count.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        android.widget.CheckBox upload=new android.widget.CheckBox(this);upload.setText("Upload to YouTube without asking me");upload.setTextColor(text);upload.setChecked(Autopilot.autoUpload(this));
-        box.addView(on);box.addView(count);box.addView(upload);
-        new AlertDialog.Builder(this).setTitle("Autopilot").setView(box).setNegativeButton("Cancel",null)
+        box.addView(label("Makes videos from your unused ideas. With an AI writer it also invents them, and writes money lessons once your Facebook Page is saved. Nothing posts by itself unless Autopilot is on and you tick a box.",13,muted,false));
+        android.widget.CheckBox on=check("Autopilot on",Autopilot.enabled(this));
+        EditText count=field("Videos per day, per lane (1-20)",String.valueOf(Autopilot.perDay(this)),false);count.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        android.widget.CheckBox youtube=check("Post to YouTube without asking me",Autopilot.autoUpload(this));
+        android.widget.CheckBox facebook=check("Post to Facebook publicly without asking me",Autopilot.autoFacebook(this));
+        android.widget.CheckBox batches=check("Post only at 9:00 AM and 2:30 PM Eastern",Autopilot.batches(this));
+        EditText size=field("Videos per batch, per platform (1-10)",String.valueOf(Autopilot.batchSize(this)),false);size.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        box.addView(on);box.addView(label("Videos a day per lane",12,muted,false));box.addView(count);
+        box.addView(youtube);box.addView(facebook);box.addView(batches);
+        box.addView(label("Videos per batch",12,muted,false));box.addView(size);
+        ScrollView holder=new ScrollView(this);holder.addView(box);
+        new AlertDialog.Builder(this).setTitle("Autopilot").setView(holder).setNegativeButton("Cancel",null)
             .setPositiveButton("Save",(d,w)->{
-                Autopilot.save(this,on.isChecked(),parseMetric(count),upload.isChecked());
+                Autopilot.save(this,on.isChecked(),parseMetric(count),youtube.isChecked(),facebook.isChecked(),batches.isChecked(),parseMetric(size));
                 buildDashboard();
             }).show();
+    }
+
+    private void syncYouTube() {
+        com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this).authorize(YouTube.statsRequest())
+            .addOnSuccessListener(result->{
+                if(!result.hasResolution()) { loadStats(result.getAccessToken()); return; }
+                try { startIntentSenderForResult(result.getPendingIntent().getIntentSender(),4201,null,0,0,0); }
+                catch(Exception e) { message("Could not open Google sign-in",String.valueOf(e.getMessage())); }
+            })
+            .addOnFailureListener(e->message("Google sign-in is not set up yet",e.getMessage()+"\n\nSee docs/SETUP.md in the repository."));
+    }
+
+    private void finishStats(Intent data) {
+        try {
+            loadStats(com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this)
+                .getAuthorizationResultFromIntent(data).getAccessToken());
+        } catch(Exception e) { message("YouTube numbers were not connected",String.valueOf(e.getMessage())); }
+    }
+
+    private void loadStats(String token) {
+        new Thread(()->{
+            try { YouTube.syncStats(this,token); runOnUiThread(()->{toast("YouTube numbers updated.");buildDashboard();}); }
+            catch(Exception e) { runOnUiThread(()->message("Could not read YouTube numbers",String.valueOf(e.getMessage()))); }
+        }).start();
+    }
+
+    private void writeExport(Uri target) {
+        File source=new File(capsule.getDirectory(),getSharedPreferences("studio",MODE_PRIVATE).getString("export",""));
+        new Thread(()->{
+            String result="Saved to your phone.";
+            try (java.io.OutputStream out=getContentResolver().openOutputStream(target)) {
+                java.nio.file.Files.copy(source.toPath(),out);
+            } catch(Exception e) { result="Could not save: "+e.getMessage(); }
+            String done=result;
+            runOnUiThread(()->toast(done));
+        }).start();
     }
 
     private void connectYouTube() {
@@ -372,7 +568,7 @@ public class MainActivity extends Activity {
     private void authorizeYouTube() {
         com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this).authorize(YouTube.request())
             .addOnSuccessListener(result->{
-                if(!result.hasResolution()) { message("YouTube connected","Uploads will go to the channel you approved."); return; }
+                if(!result.hasResolution()) { YouTube.markConnected(this); message("YouTube connected","Uploads will go to the channel you approved."); return; }
                 try { startIntentSenderForResult(result.getPendingIntent().getIntentSender(),4200,null,0,0,0); }
                 catch(Exception e) { message("Could not open Google sign-in",String.valueOf(e.getMessage())); }
             })
@@ -384,6 +580,7 @@ public class MainActivity extends Activity {
             com.google.android.gms.auth.api.identity.AuthorizationResult result=
                 com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data);
             if(result.getAccessToken()==null) throw new Exception("No access was granted.");
+            YouTube.markConnected(this);
             message("YouTube connected","Uploads will go to the channel you approved.");
         } catch(Exception e) {
             message("YouTube was not connected",e.getMessage()+"\n\nSee docs/SETUP.md in the repository.");
@@ -397,7 +594,7 @@ public class MainActivity extends Activity {
                 toast("Uploading…");
                 new Thread(()->{
                     try {
-                        String id=YouTube.upload(file,YouTube.silentToken(this),YouTube.privacy(this));
+                        String id=Publisher.youtube(this,file);
                         runOnUiThread(()->{message("Uploaded","YouTube video ID: "+id);showCapsule();});
                     } catch(Exception e) { runOnUiThread(()->message("Upload failed",String.valueOf(e.getMessage()))); }
                 }).start();
@@ -435,7 +632,7 @@ public class MainActivity extends Activity {
     }
 
     private void showQueue() {
-        root.removeAllViews(); root.addView(label("PRODUCTION QUEUE",22,accent,true));
+        setContentView(screen()); root.addView(label("PRODUCTION QUEUE",22,accent,true));
         root.addView(button("← Back to studio",this::buildDashboard)); root.addView(button("+ Add task",this::addQueueTask));
         if(queueList.isEmpty()) root.addView(label("Queue is empty. Add a task to begin planning production.",15,muted,false));
         for(int i=0;i<queueList.size();i++){ final int index=i; root.addView(card("TASK "+(i+1),queueList.get(i)));
@@ -443,7 +640,6 @@ public class MainActivity extends Activity {
             root.addView(button("Start / retry task",()->{queueList.set(index,queueList.get(index).replaceFirst("QUEUED \\| ","IN PROGRESS | "));saveQueue();showQueue();}));
             root.addView(button("Remove task",()->{queueList.remove(index);saveQueue();showQueue();}));
         }
-        setContentView((android.view.View)root.getParent());
     }
 
     private void launchTracker() {
@@ -501,16 +697,16 @@ public class MainActivity extends Activity {
     }
 
     private void showIdeas() {
-        root.removeAllViews(); root.addView(label("IDEA DESK",22,accent,true));
+        setContentView(screen()); root.addView(label("IDEA DESK",22,accent,true));
         root.addView(button("← Back to studio",this::buildDashboard)); root.addView(button("+ Add idea",this::addIdea));
         if(ideaList.isEmpty()) root.addView(label("No ideas saved yet. Tap Add idea to start your local draft list.",15,muted,false));
         for(int i=0;i<ideaList.size();i++) root.addView(card("IDEA "+(i+1),ideaList.get(i)));
-        setContentView((android.view.View)root.getParent());
     }
 
     private LinearLayout card(String title, String body) {
-        LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setPadding(16,14,16,14); c.setBackgroundColor(panel);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT); p.setMargins(0,14,0,0); c.setLayoutParams(p);
+        LinearLayout c = new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL);
+        int pad = Theme.dp(this,14); c.setBackground(Theme.panel(this,panel,Theme.PANEL_EDGE)); c.setPadding(pad,pad,pad,pad);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT); p.setMargins(0,Theme.dp(this,12),0,0); c.setLayoutParams(p);
         c.addView(label(title,15,accent,true)); c.addView(label(body,14,text,false)); return c;
     }
 }

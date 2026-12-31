@@ -21,35 +21,72 @@ public final class ProductionWorker extends Worker {
     @NonNull @Override public Result doWork() {
         synchronized (ONE_AT_A_TIME) {
             Context context = getApplicationContext();
+            boolean made = false;
             try {
-                produceOne(context);
-                if (Autopilot.enabled(context) && Autopilot.autoUpload(context)) uploadOne(context);
+                made = produceOne(context);
+                if (Autopilot.enabled(context) && !Autopilot.batches(context)) {
+                    for (String lane : new String[]{Lanes.YOUTUBE, Lanes.FACEBOOK}) {
+                        if (!Autopilot.autoPost(context, lane)) continue;
+                        // One platform failing must not stop the other.
+                        try { Publisher.next(context, lane); }
+                        catch (Exception error) { Autopilot.note(context, "Posting to " + lane + " failed: " + error.getMessage()); }
+                    }
+                }
             } catch (Exception error) {
                 Autopilot.note(context, "Problem: " + error.getMessage());
             }
+            try { if (YouTube.statsConnected(context)) YouTube.syncStats(context, YouTube.silentStatsToken(context)); }
+            catch (Exception notNow) { /* the last synced numbers stay on screen */ }
+            // One video per run keeps within Android's time limit; book another while there is more to do.
+            if (made && hasMore(context)) Autopilot.runNow(context);
             return Result.success();
         }
     }
 
-    private void produceOne(Context context) throws Exception {
+    private boolean hasMore(Context context) {
+        try {
+            for (PersistentProductionJournal.Job job : new PersistentProductionJournal(context).list())
+                if ("video".equals(job.type) && job.state == PersistentProductionJournal.JobState.QUEUED) return true;
+        } catch (Exception unreadable) {
+            return false;
+        }
+        return Autopilot.enabled(context) && wantedLane(context) != null && new AiWriter(context).isConfigured();
+    }
+
+    /** The lane that still owes videos today; null when the daily numbers are met. */
+    private String wantedLane(Context context) {
+        int youtube = Autopilot.madeToday(context, Lanes.YOUTUBE), facebook = Autopilot.madeToday(context, Lanes.FACEBOOK);
+        boolean wantYouTube = youtube < Autopilot.perDay(context);
+        boolean wantFacebook = facebook < Autopilot.perDay(context)
+                && new Facebook(context).isConnected() && new AiWriter(context).isConfigured();
+        if (wantFacebook && (!wantYouTube || facebook < youtube)) return Lanes.FACEBOOK;
+        return wantYouTube ? Lanes.YOUTUBE : null;
+    }
+
+    private boolean produceOne(Context context) throws Exception {
         PersistentProductionJournal journal = new PersistentProductionJournal(context);
         AiWriter writer = new AiWriter(context);
         PersistentProductionJournal.Job job = journal.claimNext("video");
-        if (job == null && Autopilot.enabled(context) && Autopilot.madeToday(context) < Autopilot.perDay(context)) {
-            addAutomaticJob(context, journal, writer);
+        String wanted = Autopilot.enabled(context) ? wantedLane(context) : null;
+        if (job == null && wanted != null) {
+            addAutomaticJob(context, journal, writer, wanted);
             job = journal.claimNext("video");
         }
-        if (job == null) return;
+        if (job == null) return false;
         try {
+            String lane = Lanes.of(job.idempotencyKey);
             ScriptPackage script;
             journal.checkpoint(job.id, "script");
-            if (writer.isConfigured()) script = writer.writeScript(job.prompt);
+            if (writer.isConfigured()) script = writer.writeScript(job.prompt, lane);
             else script = ScriptPackage.fromText(job.prompt);
+            if (Lanes.FACEBOOK.equals(lane) && script.offlineDraft) script = Lanes.withDisclaimer(script);
             final String id = job.id;
             File video = Studio.produce(context, script, stage -> journal.checkpoint(id, stage));
+            Library.save(video, Library.info(video).put("lane", lane));
             journal.finish(job.id, true, "");
-            Autopilot.countOne(context);
+            Autopilot.countOne(context, lane);
             Autopilot.note(context, "Made: " + Library.info(video).optString("title"));
+            return true;
         } catch (Exception error) {
             journal.finish(job.id, false, error.getMessage());
             throw error;
@@ -57,7 +94,12 @@ public final class ProductionWorker extends Worker {
     }
 
     /** Takes the next unused idea from the idea desk; if there is none, asks the AI writer for one. */
-    private void addAutomaticJob(Context context, PersistentProductionJournal journal, AiWriter writer) throws Exception {
+    private void addAutomaticJob(Context context, PersistentProductionJournal journal, AiWriter writer, String lane) throws Exception {
+        if (Lanes.FACEBOOK.equals(lane)) {
+            String money = writer.newMoneyIdea(Library.titles(context));
+            journal.enqueue(Lanes.FACEBOOK_KEY + "idea:" + money, "video", money);
+            return;
+        }
         List<String> ideas = IdeaCodec.decode(context.getSharedPreferences("studio", Context.MODE_PRIVATE).getString("ideas", ""));
         for (String idea : ideas) {
             if (!journal.hasKey("idea:" + idea)) {
@@ -71,16 +113,5 @@ public final class ProductionWorker extends Worker {
         }
         String idea = writer.newIdea(TrendFeed.fetch(), Library.titles(context));
         journal.enqueue("idea:" + idea, "video", idea);
-    }
-
-    private void uploadOne(Context context) throws Exception {
-        for (File video : new VideoCapsuleStore(context).listVideos()) {
-            org.json.JSONObject info = Library.info(video);
-            // Only videos the studio wrote with AI are posted unattended.
-            if (!info.has("title") || info.optBoolean("offline_draft") || !Library.NOT_UPLOADED.equals(info.optString("upload"))) continue;
-            YouTube.upload(video, YouTube.silentToken(context), YouTube.privacy(context));
-            Autopilot.note(context, "Uploaded: " + info.optString("title"));
-            return;
-        }
     }
 }

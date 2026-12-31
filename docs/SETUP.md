@@ -15,7 +15,7 @@ If an older build is installed, uninstall it first (this erases its saved data).
 3. Google Auth Platform > Clients > Create client > type **Android**.
    Package name `studio.marceline.app`, SHA-1 from your key file.
    A web or desktop client will not work for the app.
-4. In the app: Connect YouTube > choose visibility > Connect account.
+4. In the app: Setup > Connect YouTube > choose visibility > Connect account.
 
 No client secret or API key goes into the app.
 
@@ -26,10 +26,25 @@ No client secret or API key goes into the app.
 ## 4. Voice
 The app uses the phone's text-to-speech (Android settings > Text-to-speech output).
 
-## 5. Autopilot
-Turn it on and pick videos per day. "Upload without asking" is separate and off by default.
-Android may delay background work; setting the app's battery use to Unrestricted helps.
+## 5. Facebook Page
+Posting goes to a Page, not a personal profile.
+1. At developers.facebook.com create an app, then open Tools > Graph API Explorer and select it.
+2. Add the permissions `pages_show_list`, `pages_read_engagement`, `pages_manage_posts` and `publish_video`, and generate a user token.
+3. Exchange it for a long-lived token (Access Token Debugger > Extend Access Token).
+4. With that long-lived token, request `me/accounts`. Copy your Page's `id` and `access_token`.
+5. In the app: Setup > Facebook Page setup > paste both > Save & test.
+
+A token made without step 3 stops working within hours. After your first post, check from an account that
+has no role on your app that the video is visible; posts from an app still in Development mode may not be.
+
+## 6. Autopilot
+Turn it on and pick videos per day for each lane. YouTube uses your ideas and trends. Facebook gets money
+education only, and needs the AI writer. Posting without asking is a separate box per platform, off by default.
+Batch timing posts at 9:00 AM and 2:30 PM Eastern. Android may delay background work; setting the app's battery
+use to Unrestricted helps. How many videos a phone or platform will really accept per day is untested.
+
+## 7. YouTube numbers (optional)
+Channel performance > Sync YouTube. This asks for read-only access to your channel.
 
 ## Not built yet
-Facebook posting, live view/subscriber sync, AI-generated footage (scenes are drawn artwork),
-a worker for the Supabase cloud queue, and the Marceline visual redesign.
+Facebook view counts, AI-generated footage (scenes are drawn artwork), and a worker for the Supabase cloud queue.

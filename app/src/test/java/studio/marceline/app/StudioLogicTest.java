@@ -77,4 +77,28 @@ public class StudioLogicTest {
         assertFalse(Http.isAllowed("http://example.com"));
         assertFalse(Http.isAllowed("http://127.0.0.1.evil.com/"));
     }
+
+    @Test public void batchesLandAtNineAndHalfPastTwoEastern() {
+        java.util.TimeZone zone = java.util.TimeZone.getTimeZone("America/New_York");
+        java.util.Calendar c = java.util.Calendar.getInstance(zone);
+        c.clear();
+        c.set(2026, java.util.Calendar.DECEMBER, 31, 8, 0);
+        long morning = c.getTimeInMillis();
+        assertEquals(morning + 3_600_000L, Lanes.nextSlot(morning));
+        assertEquals(morning + 6 * 3_600_000L + 1_800_000L, Lanes.nextSlot(morning + 3_600_000L));
+        c.set(2026, java.util.Calendar.DECEMBER, 31, 15, 0);
+        long afternoon = c.getTimeInMillis();
+        assertEquals(afternoon + 18 * 3_600_000L, Lanes.nextSlot(afternoon));
+    }
+
+    @Test public void facebookLaneIsMarkedAndNeverMixed() throws Exception {
+        assertEquals(Lanes.FACEBOOK, Lanes.of(Lanes.FACEBOOK_KEY + "x"));
+        assertEquals(Lanes.YOUTUBE, Lanes.of("idea:x"));
+        assertTrue(Lanes.withDisclaimer(ScriptPackage.fromText("Save a little.")).description.contains("not financial advice"));
+        JSONObject money = new JSONObject().put("title", "t").put("lane", Lanes.FACEBOOK).put("upload", "").put("fb_upload", "");
+        assertTrue(Publisher.waiting(money, Lanes.FACEBOOK));
+        assertFalse(Publisher.waiting(money, Lanes.YOUTUBE));
+        assertFalse(Publisher.waiting(money.put("fb_upload", Library.UPLOADING), Lanes.FACEBOOK));
+        assertFalse(Publisher.waiting(new JSONObject().put("title", "t").put("offline_draft", true).put("upload", ""), Lanes.YOUTUBE));
+    }
 }

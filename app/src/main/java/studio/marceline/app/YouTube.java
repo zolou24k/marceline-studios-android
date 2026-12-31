@@ -31,6 +31,45 @@ final class YouTube {
         return AuthorizationRequest.builder().setRequestedScopes(Collections.singletonList(new Scope(SCOPE))).build();
     }
 
+    static AuthorizationRequest statsRequest() {
+        return AuthorizationRequest.builder().setRequestedScopes(Collections.singletonList(
+                new Scope("https://www.googleapis.com/auth/youtube.readonly"))).build();
+    }
+
+    static boolean connected(Context c) {
+        return c.getSharedPreferences("marceline_youtube", Context.MODE_PRIVATE).getBoolean("connected", false);
+    }
+
+    static void markConnected(Context c) {
+        c.getSharedPreferences("marceline_youtube", Context.MODE_PRIVATE).edit().putBoolean("connected", true).apply();
+    }
+
+    static boolean statsConnected(Context c) {
+        return c.getSharedPreferences("marceline_youtube", Context.MODE_PRIVATE).getBoolean("stats", false);
+    }
+
+    static String silentStatsToken(Context context) throws Exception {
+        AuthorizationResult result = Tasks.await(
+                Identity.getAuthorizationClient(context.getApplicationContext()).authorize(statsRequest()), 30, TimeUnit.SECONDS);
+        if (result.hasResolution() || result.getAccessToken() == null) throw new Exception("Connect YouTube numbers again.");
+        return result.getAccessToken();
+    }
+
+    private static int clamp(long n) { return (int) Math.max(0, Math.min(Integer.MAX_VALUE, n)); }
+
+    /** Copies the channel's own view and subscriber totals into the app. */
+    static void syncStats(Context context, String token) throws Exception {
+        JSONArray items = new JSONObject(Http.request("GET",
+                "https://www.googleapis.com/youtube/v3/channels?part=statistics&mine=true", token, null)).optJSONArray("items");
+        if (items == null || items.length() == 0) throw new Exception("That Google account has no YouTube channel.");
+        JSONObject s = items.getJSONObject(0).getJSONObject("statistics");
+        context.getSharedPreferences("studio", Context.MODE_PRIVATE).edit()
+                .putInt("youtube_views", clamp(s.optLong("viewCount")))
+                .putInt("youtube_subscribers", clamp(s.optLong("subscriberCount")))
+                .putLong("youtube_synced", System.currentTimeMillis()).apply();
+        context.getSharedPreferences("marceline_youtube", Context.MODE_PRIVATE).edit().putBoolean("stats", true).apply();
+    }
+
     /** Access token without showing any screen; fails if the owner has not connected yet. */
     static String silentToken(Context context) throws Exception {
         AuthorizationResult result = Tasks.await(

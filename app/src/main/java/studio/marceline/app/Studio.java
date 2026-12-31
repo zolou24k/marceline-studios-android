@@ -15,6 +15,8 @@ final class Studio {
     static File produce(Context context, ScriptPackage script, Progress progress) throws Exception {
         List<String> problems = script.editorialProblems();
         if (!problems.isEmpty()) throw new Exception("Editorial check failed: " + String.join(" ", problems));
+        if (context.getFilesDir().getUsableSpace() < 200L * 1024 * 1024)
+            throw new Exception("The phone is almost full. Free some space, then try again.");
         File work = new File(context.getCacheDir(), "production_" + UUID.randomUUID());
         if (!work.mkdirs()) throw new Exception("Could not create a working folder.");
         try {
