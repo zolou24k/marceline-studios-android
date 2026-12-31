@@ -1,6 +1,9 @@
 package studio.marceline.app;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
+import java.io.File;
 import android.app.AlertDialog;
 import android.os.Bundle;
 import android.graphics.Color;
@@ -20,10 +23,12 @@ public class MainActivity extends Activity {
     private final ArrayList<String> queueList = new ArrayList<>();
     private LinearLayout root;
     private BmoSharedBrainClient bmo;
+    private VideoCapsuleStore capsule;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         bmo = new BmoSharedBrainClient(this);
+        capsule = new VideoCapsuleStore(this);
         loadIdeas();
         loadQueue();
         buildDashboard();
@@ -53,6 +58,7 @@ public class MainActivity extends Activity {
         root.addView(button("Creator assist • BMO", this::creatorAssist));
         root.addView(button("40-video launch tracker", this::launchTracker));
         root.addView(button("Channel performance • Views & growth", this::channelPerformance));
+        root.addView(button("Storage capsule • 4,000 video target", this::showCapsule));
         root.addView(button("Production queue", this::showQueue));
         root.addView(button("+ Queue a production task", this::addQueueTask));
         root.addView(button("Connect to BMO shared brain", this::bmoSettings));
@@ -75,6 +81,52 @@ public class MainActivity extends Activity {
         int ytSubs=getSharedPreferences("studio",MODE_PRIVATE).getInt("youtube_subscribers",0);
         int fbFollowers=getSharedPreferences("studio",MODE_PRIVATE).getInt("facebook_followers",0);
         return card("CHANNEL PERFORMANCE • LOCAL SNAPSHOT", "YouTube: "+ytViews+" views • "+ytSubs+" subscribers\nFacebook: "+fbViews+" views • "+fbFollowers+" followers\nEnter/update metrics in Channel Performance. Live platform sync is not connected yet.");
+    }
+
+    private void showCapsule() {
+        root.removeAllViews();
+        java.util.List<File> videos=capsule.listVideos();
+        long bytes=capsule.totalBytes();
+        root.addView(label("STORAGE CAPSULE",22,accent,true));
+        root.addView(button("← Back to studio",this::buildDashboard));
+        root.addView(card("INVENTORY",videos.size()+" / 4,000 finished video assets\\nStored size: "+formatBytes(bytes)+"\\nPrivate app storage • no social account connected"));
+        root.addView(button("Import finished video from device",this::importCapsuleVideo));
+        root.addView(label("This is a local private asset catalog. It does not generate videos yet or upload them to cloud storage. The app will need a configured generation/storage backend to fill and maintain a 4,000-video cloud capsule.",13,muted,false));
+        if(videos.isEmpty()) root.addView(label("No video assets stored yet.",15,muted,false));
+        for(File file:videos) root.addView(card(file.getName(),formatBytes(file.length())));
+        setContentView(root);
+    }
+
+    private void importCapsuleVideo() {
+        Intent intent=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.setType("video/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        startActivityForResult(intent,4100);
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=4100 || resultCode!=RESULT_OK || data==null || data.getData()==null) return;
+        Uri uri=data.getData();
+        String name="video_"+System.currentTimeMillis()+".mp4";
+        try {
+            android.database.Cursor cursor=getContentResolver().query(uri,new String[]{android.provider.OpenableColumns.DISPLAY_NAME},null,null,null);
+            if(cursor!=null){try{if(cursor.moveToFirst()) name=cursor.getString(0);}finally{cursor.close();}}
+            File imported=capsule.importVideo(this,uri,name);
+            Toast.makeText(this,"Added to capsule: "+imported.getName(),Toast.LENGTH_LONG).show();
+            showCapsule();
+        } catch(Exception error) {
+            String message=error.getMessage()==null?"Could not import video":error.getMessage();
+            Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+            showCapsule();
+        }
+    }
+
+    private String formatBytes(long bytes) {
+        if(bytes<1024) return bytes+" B";
+        if(bytes<1024*1024) return String.format(java.util.Locale.US,"%.1f KB",bytes/1024.0);
+        if(bytes<1024L*1024*1024) return String.format(java.util.Locale.US,"%.1f MB",bytes/(1024.0*1024));
+        return String.format(java.util.Locale.US,"%.2f GB",bytes/(1024.0*1024*1024));
     }
 
     private void channelPerformance() {
