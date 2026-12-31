@@ -86,9 +86,7 @@ public class MainActivity extends Activity {
         int fbViews=getSharedPreferences("studio",MODE_PRIVATE).getInt("facebook_views",0);
         int ytSubs=getSharedPreferences("studio",MODE_PRIVATE).getInt("youtube_subscribers",0);
         int fbFollowers=getSharedPreferences("studio",MODE_PRIVATE).getInt("facebook_followers",0);
-        return card("CHANNEL PERFORMANCE • LOCAL SNAPSHOT", "YouTube: "+ytViews+" views • "+ytSubs+" subscribers
-Facebook: "+fbViews+" views • "+fbFollowers+" followers
-Enter/update metrics in Channel Performance. Live platform sync is not connected yet.");
+        return card("CHANNEL PERFORMANCE • LOCAL SNAPSHOT", "YouTube: "+ytViews+" views • "+ytSubs+" subscribers\nFacebook: "+fbViews+" views • "+fbFollowers+" followers\nEnter/update metrics in Channel Performance. Live platform sync is not connected yet.");
     }
 
     private void cloudStudio() {
@@ -209,9 +207,7 @@ Cloud job queue endpoint is ready. Text-generation/render workers are not yet co
         long bytes=capsule.totalBytes();
         root.addView(label("STORAGE CAPSULE",22,accent,true));
         root.addView(button("← Back to studio",this::buildDashboard));
-        root.addView(card("INVENTORY",videos.size()+" / 4,000 finished video assets\
-Stored size: "+formatBytes(bytes)+"\
-Private app storage • no social account connected"));
+        root.addView(card("INVENTORY",videos.size()+" / 4,000 finished video assets\nStored size: "+formatBytes(bytes)+"\nPrivate app storage • no social account connected"));
         root.addView(button("Import finished video from device",this::importCapsuleVideo));
         root.addView(label("This is a local private asset catalog. It does not generate videos yet or upload them to cloud storage. The app will need a configured generation/storage backend to fill and maintain a 4,000-video cloud capsule.",13,muted,false));
         if(videos.isEmpty()) root.addView(label("No video assets stored yet.",15,muted,false));
@@ -382,8 +378,7 @@ Private app storage • no social account connected"));
     }
 
     private void saveIdeas() {
-        getSharedPreferences("studio",MODE_PRIVATE).edit().putString("ideas",String.join("
-",ideaList)).apply();
+        getSharedPreferences("studio",MODE_PRIVATE).edit().putString("ideas",String.join("\\n",ideaList)).apply();
     }
 
     private void addIdea() {
