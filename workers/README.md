@@ -36,3 +36,12 @@ The worker reports output size, SHA-256, shot count, and honest pipeline status.
 - FFmpeg is invoked as a subprocess with argument arrays (not shell command interpolation).
 - This is a local worker prototype. Supabase job leasing/dispatch, Android background worker integration, remote storage, full media QC, and real generation providers remain separate milestones.
 - The Android app does not yet automatically invoke this host worker. CI tests worker validation and source contracts; physical Android and real render tests are still needed.
+
+
+## Durable local render-job queue
+
+A separate SQLite-backed host queue persists render tasks, claims queued tasks, runs the manifest renderer, records completion checkpoints, and retries failures up to three attempts. Caller-supplied job IDs are idempotent and SQLite survives process restarts.
+
+Commands: `python3 workers/local_job_runner.py --db ./studio-jobs.sqlite enqueue project.json output/final.mp4`; `python3 workers/local_job_runner.py --db ./studio-jobs.sqlite run-once`; `python3 workers/local_job_runner.py --db ./studio-jobs.sqlite list`.
+
+This is an executable local worker prototype, not a Supabase-connected always-on service or Android background worker. It requires a host with Python, FFmpeg/FFprobe, and source images. AI research, script generation, provider video generation, voice/caption production, cloud capsule storage, and publishing are not included.
