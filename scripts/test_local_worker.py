@@ -11,6 +11,20 @@ class WorkerContractTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td)/"manifest.json";p.write_text(json.dumps({"shots":[{"image":"shot.png","duration_seconds":2}]}))
             self.assertEqual(len(worker.load_manifest(p)["shots"]),1)
+    def test_image_path_escape_rejected_during_render(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);outside=root/"outside.png";outside.write_bytes(b"fake")
+            manifest=root/"m.json";manifest.write_text(json.dumps({"shots":[{"image":"../outside.png","duration_seconds":1}]}))
+            with patch.object(worker.shutil,"which",return_value="/usr/bin/ffmpeg"):
+                with self.assertRaises(worker.WorkerError):worker.render(manifest,root/"out.mp4")
+
+    def test_output_inside_manifest_asset_directory_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);img=root/"shot.png";img.write_bytes(b"fake")
+            manifest=root/"m.json";manifest.write_text(json.dumps({"shots":[{"image":"shot.png","duration_seconds":1}]}))
+            with patch.object(worker.shutil,"which",return_value="/usr/bin/ffmpeg"):
+                with self.assertRaises(worker.WorkerError):worker.render(manifest,root/"out.mp4")
+
     def test_empty_shots_rejected(self):
         with tempfile.TemporaryDirectory() as td:
             p=Path(td)/"m.json";p.write_text('{"shots":[]}')
