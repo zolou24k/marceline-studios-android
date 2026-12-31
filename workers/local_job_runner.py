@@ -25,9 +25,15 @@ class JobQueue:
         return db
     def enqueue(self, manifest: Path, output: Path, job_id: str|None=None) -> str:
         jid=job_id or str(uuid.uuid4());now=time.time()
+        manifest_path=str(manifest.resolve()); output_path=str(output.resolve())
         with self.connect() as db:
-            db.execute("INSERT OR IGNORE INTO jobs(id,manifest,output,status,checkpoint,created,updated) VALUES(?,?,?,'queued','queued',?,?)",
-                       (jid,str(manifest.resolve()),str(output.resolve()),now,now))
+            existing=db.execute("SELECT manifest,output FROM jobs WHERE id=?",(jid,)).fetchone()
+            if existing:
+                if existing["manifest"]!=manifest_path or existing["output"]!=output_path:
+                    raise WorkerError("Idempotency key already belongs to a different manifest/output pair.")
+                return jid
+            db.execute("INSERT INTO jobs(id,manifest,output,status,checkpoint,created,updated) VALUES(?,?,?,'queued','queued',?,?)",
+                       (jid,manifest_path,output_path,now,now))
         return jid
     def list(self):
         with self.connect() as db:return [dict(r) for r in db.execute("SELECT * FROM jobs ORDER BY created")]
@@ -44,8 +50,9 @@ class JobQueue:
             row=db.execute("SELECT attempts FROM jobs WHERE id=?",(jid,)).fetchone()
             if not row:raise WorkerError("Unknown job id.")
             status="complete" if success else ("failed" if row["attempts"]>=3 else "retry_wait")
-            db.execute("UPDATE jobs SET status=?,checkpoint=?,error=?,updated=? WHERE id=?",
-                       (status,"rendered" if success else "render_failed",error,time.time(),jid))
+            changed=db.execute("UPDATE jobs SET status=?,checkpoint=?,error=?,updated=? WHERE id=? AND status='running'",
+                       (status,"rendered" if success else "render_failed",error,time.time(),jid)).rowcount
+            if changed!=1: raise WorkerError("Job is not running; refusing invalid state transition.")
     def run_one(self):
         job=self.claim()
         if not job:return {"status":"idle","message":"No queued jobs."}
