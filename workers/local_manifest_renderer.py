@@ -75,9 +75,10 @@ def render(manifest_path: Path, output_path: Path, ffmpeg: str="ffmpeg") -> dict
         result=subprocess.run(cmd,capture_output=True,text=True,timeout=900)
         if result.returncode:raise WorkerError("FFmpeg render failed: "+result.stderr[-1200:])
     if not output_path.is_file() or output_path.stat().st_size<1024:raise WorkerError("Render output missing or implausibly small.")
+    qc=validate_output(output_path)
     return {"status":"rendered","output":str(output_path),"bytes":output_path.stat().st_size,
             "sha256":sha256_file(output_path),"shot_count":len(manifest["shots"]),
-            "source":"provided_still_assets","provider_generation":"not_connected","qc":"basic_file_integrity_only"}
+            "source":"provided_still_assets","provider_generation":"not_connected","qc":qc}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument("manifest",type=Path);p.add_argument("output",type=Path);p.add_argument("--ffmpeg",default="ffmpeg");args=p.parse_args()
