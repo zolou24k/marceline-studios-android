@@ -1,17 +1,24 @@
 package studio.marceline.app;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Matrix;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
+import androidx.media3.effect.BitmapOverlay;
+import androidx.media3.effect.MatrixTransformation;
+import androidx.media3.effect.OverlayEffect;
 import androidx.media3.transformer.Composition;
 import androidx.media3.transformer.EditedMediaItem;
 import androidx.media3.transformer.EditedMediaItemSequence;
+import androidx.media3.transformer.Effects;
 import androidx.media3.transformer.ExportException;
 import androidx.media3.transformer.ExportResult;
 import androidx.media3.transformer.Transformer;
+import com.google.common.collect.ImmutableList;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -19,15 +26,41 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+/** Slowly zooms and drifts across a background for the length of its scene. */
+final class SlowCamera implements MatrixTransformation {
+    private final long durationUs;
+    private final int index;
+    private long startUs = -1;
+
+    SlowCamera(long durationUs, int index) { this.durationUs = durationUs; this.index = index; }
+
+    @Override public Matrix getMatrix(long presentationTimeUs) {
+        // Timestamps may run on across scenes, so measure from this scene's first frame.
+        if (startUs < 0 || presentationTimeUs < startUs) startUs = presentationTimeUs;
+        float t = Math.min(1f, (presentationTimeUs - startUs) / (float) durationUs);
+        boolean zoomIn = index % 2 == 0;
+        float scale = 1.04f + 0.22f * (zoomIn ? t : 1 - t);
+        float drift = (scale - 1) * 0.8f * ((index / 2) % 2 == 0 ? 1 : -1);
+        Matrix matrix = new Matrix();
+        matrix.postScale(scale, scale);
+        matrix.postTranslate(drift * (t - 0.5f), 0);
+        return matrix;
+    }
+}
+
 /** Turns scene pictures plus the voice track into an H.264/AAC MP4 on the phone. Blocks; not for the UI thread. */
 final class VideoComposer {
     private VideoComposer() {}
 
-    static void compose(Context context, List<File> pictures, List<Long> millis, File voice, File out) throws Exception {
+    static void compose(Context context, List<File> pictures, List<Bitmap> captions, List<Long> millis, File voice, File out) throws Exception {
         List<EditedMediaItem> video = new ArrayList<>();
         for (int i = 0; i < pictures.size(); i++) {
             MediaItem item = new MediaItem.Builder().setUri(Uri.fromFile(pictures.get(i))).setImageDurationMs(millis.get(i)).build();
-            video.add(new EditedMediaItem.Builder(item).setFrameRate(30).setDurationUs(millis.get(i) * 1000).build());
+            Effects motion = new Effects(ImmutableList.of(), ImmutableList.of(
+                    new SlowCamera(millis.get(i) * 1000, i),
+                    new OverlayEffect(ImmutableList.of(BitmapOverlay.createStaticBitmapOverlay(captions.get(i))))));
+            video.add(new EditedMediaItem.Builder(item).setFrameRate(30).setDurationUs(millis.get(i) * 1000)
+                    .setEffects(motion).build());
         }
         EditedMediaItem audio = new EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(voice))).build();
         Composition composition = new Composition.Builder(

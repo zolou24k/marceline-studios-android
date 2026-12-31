@@ -63,6 +63,14 @@ public class StudioLogicTest {
         assertTrue(m.getJSONObject("status").getBoolean("containsSyntheticMedia"));
     }
 
+    @Test public void backgroundsFollowTheWords() {
+        String story = "a pickle has adventures in the sewer and vents";
+        assertEquals(Scenery.Kind.SEWER, Scenery.pick(story, story, 0));
+        assertEquals(Scenery.Kind.VENTS, Scenery.pick(story, story, 1));
+        assertEquals(Scenery.Kind.NIGHT, Scenery.pick("hello there", "hello there", 0));
+        assertEquals("whole words only", Scenery.Kind.NIGHT, Scenery.pick("seasonal events", "", 0));
+    }
+
     @Test public void cleartextOnlyForThisPhone() {
         assertTrue(Http.isAllowed("http://127.0.0.1:8000/health"));
         assertTrue(Http.isAllowed("https://example.com"));

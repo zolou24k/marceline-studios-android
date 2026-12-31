@@ -20,10 +20,12 @@ final class Studio {
         try {
             progress.at("pictures");
             List<File> pictures = new ArrayList<>();
+            List<android.graphics.Bitmap> captions = new ArrayList<>();
             for (int i = 0; i < script.scenes.size(); i++) {
                 File picture = new File(work, "scene" + i + ".png");
-                FrameRenderer.draw(script, i, picture);
+                FrameRenderer.background(script, i, picture);
                 pictures.add(picture);
+                captions.add(FrameRenderer.captions(script, i));
             }
             progress.at("voice");
             List<File> lines = new ArrayList<>();
@@ -40,7 +42,7 @@ final class Studio {
             for (long m : millis) total += m;
             progress.at("render");
             File out = new File(work, "video.mp4");
-            VideoComposer.compose(context, pictures, millis, voice, out);
+            VideoComposer.compose(context, pictures, captions, millis, voice, out);
             progress.at("quality check");
             VideoInspector.check(out, total);
             progress.at("library");

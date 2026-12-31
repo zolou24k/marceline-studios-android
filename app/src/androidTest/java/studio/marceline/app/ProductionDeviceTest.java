@@ -23,6 +23,13 @@ public class ProductionDeviceTest {
         assertTrue(video.length() > 10000);
         assertEquals("pictures;voice;render;quality check;library;", stages.toString());
         assertEquals(script.title, Library.info(video).getString("title"));
+        // The picture must actually move within a scene.
+        android.media.MediaMetadataRetriever media = new android.media.MediaMetadataRetriever();
+        media.setDataSource(video.getAbsolutePath());
+        android.graphics.Bitmap early = media.getFrameAtTime(200_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST);
+        android.graphics.Bitmap later = media.getFrameAtTime(2_000_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST);
+        media.release();
+        assertFalse("picture is frozen", early.sameAs(later));
         Files.copy(video.toPath(), new File(context.getFilesDir(), "device_test.mp4").toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 }
