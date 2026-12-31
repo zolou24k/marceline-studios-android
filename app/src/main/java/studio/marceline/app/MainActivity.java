@@ -373,8 +373,7 @@ Cloud job queue endpoint is ready. Text-generation/render workers are not yet co
 
     private void loadIdeas() {
         String saved=getSharedPreferences("studio",MODE_PRIVATE).getString("ideas","");
-        if(!saved.isEmpty()) for(String item:saved.split("\
-")) if(!item.trim().isEmpty()) ideaList.add(item);
+        if(!saved.isEmpty()) for(String item:saved.split("\\n")) if(!item.trim().isEmpty()) ideaList.add(item);
     }
 
     private void saveIdeas() {
