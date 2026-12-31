@@ -1,6 +1,6 @@
 # Marceline Studios — implementation and verification status
 
-Updated: 2026-12-30
+Updated: 2026-12-30\n\n## Latest CI and AI model plan\n- Latest main-branch Android Debug APK workflow passed: run 52867572815 on commit f7d65a4. Source guardrails and build are green at that commit. This is CI build evidence, not physical-device testing.\n- Added AI_MODEL_STRATEGY.md: capability-specific model routing, provider adapters, benchmark plan, zero-spend default, server-side secrets, safe fallback behavior, and license/rights checks.\n- No generation provider has been chosen by live quality testing or connected yet; model candidates in the strategy are evaluation candidates, not promises.
 
 ## Android app
 - Main dashboard, local idea list, local task queue, 40-video launch tracker, and manually entered YouTube/Facebook performance snapshots exist.
