@@ -55,8 +55,12 @@ def render(manifest_path: Path, output_path: Path, ffmpeg: str="ffmpeg") -> dict
     for shot in manifest["shots"]:
         p=(base/shot["image"]).resolve()
         if not p.is_file():raise WorkerError(f"Missing shot image: {shot['image']}")
+        if not p.is_relative_to(base):
+            raise WorkerError(f"Shot image path escapes manifest directory: {shot['image']}")
         shot["_resolved"]=str(p)
     if shutil.which(ffmpeg) is None:raise WorkerError("FFmpeg not found; install it on the worker host.")
+    if output_path.resolve().is_relative_to(base):
+        raise WorkerError("Output path must be outside the manifest asset directory.")
     output_path.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="marceline-render-") as td:
         concat=Path(td)/"concat.txt"
