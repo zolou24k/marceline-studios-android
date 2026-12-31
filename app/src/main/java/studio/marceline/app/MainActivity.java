@@ -24,11 +24,13 @@ public class MainActivity extends Activity {
     private LinearLayout root;
     private BmoSharedBrainClient bmo;
     private VideoCapsuleStore capsule;
+    private SupabaseStudioClient cloud;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         bmo = new BmoSharedBrainClient(this);
         capsule = new VideoCapsuleStore(this);
+        cloud = new SupabaseStudioClient(this);
         loadIdeas();
         loadQueue();
         buildDashboard();
@@ -58,6 +60,7 @@ public class MainActivity extends Activity {
         root.addView(button("Creator assist • BMO", this::creatorAssist));
         root.addView(button("40-video launch tracker", this::launchTracker));
         root.addView(button("Channel performance • Views & growth", this::channelPerformance));
+        root.addView(button("Cloud studio • account & production jobs", this::cloudStudio));
         root.addView(button("Storage capsule • 4,000 video target", this::showCapsule));
         root.addView(button("Production queue", this::showQueue));
         root.addView(button("+ Queue a production task", this::addQueueTask));
@@ -81,6 +84,62 @@ public class MainActivity extends Activity {
         int ytSubs=getSharedPreferences("studio",MODE_PRIVATE).getInt("youtube_subscribers",0);
         int fbFollowers=getSharedPreferences("studio",MODE_PRIVATE).getInt("facebook_followers",0);
         return card("CHANNEL PERFORMANCE • LOCAL SNAPSHOT", "YouTube: "+ytViews+" views • "+ytSubs+" subscribers\nFacebook: "+fbViews+" views • "+fbFollowers+" followers\nEnter/update metrics in Channel Performance. Live platform sync is not connected yet.");
+    }
+
+    private void cloudStudio() {
+        try {
+            if(cloud.getSession()!=null) {
+                new AlertDialog.Builder(this).setTitle("Marceline cloud studio")
+                    .setMessage(cloud.sessionSummary()+"\\nCloud job queue endpoint is ready. Text-generation/render workers are not yet connected.")
+                    .setPositiveButton("Queue a cloud job",(d,w)->queueCloudJob())
+                    .setNeutralButton("Sign out",(d,w)->{cloud.signOut();Toast.makeText(this,"Cloud session cleared.",Toast.LENGTH_SHORT).show();})
+                    .setNegativeButton("Close",null).show();
+                return;
+            }
+        } catch(Exception e) { cloud.signOut(); }
+        showCloudAuth();
+    }
+
+    private void showCloudAuth() {
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(20,8,20,0);
+        EditText email=new EditText(this);email.setSingleLine(true);email.setInputType(android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);email.setHint("Email");email.setTextColor(text);email.setHintTextColor(muted);
+        EditText password=new EditText(this);password.setSingleLine(true);password.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);password.setHint("Password");password.setTextColor(text);password.setHintTextColor(muted);
+        box.addView(label("Secure cloud access uses the existing Marceline Supabase project. Session tokens are encrypted with Android Keystore; only the public publishable key is in the app.",13,muted,false));box.addView(email);box.addView(password);
+        new AlertDialog.Builder(this).setTitle("Cloud studio sign-in").setView(box).setNegativeButton("Cancel",null)
+            .setPositiveButton("Sign in",(d,w)->cloudAuthAction(email.getText().toString(),password.getText().toString(),false))
+            .setNeutralButton("Create account",(d,w)->cloudAuthAction(email.getText().toString(),password.getText().toString(),true)).show();
+    }
+
+    private void cloudAuthAction(String email,String password,boolean signup) {
+        if(email.trim().isEmpty()||password.isEmpty()){Toast.makeText(this,"Enter email and password.",Toast.LENGTH_LONG).show();return;}
+        Toast.makeText(this,signup?"Creating cloud account…":"Signing in…",Toast.LENGTH_SHORT).show();
+        new Thread(()->{
+            try {
+                if(signup) cloud.signUp(email,password); else cloud.signIn(email,password);
+                runOnUiThread(()->{Toast.makeText(this,"Cloud studio session saved securely.",Toast.LENGTH_LONG).show();cloudStudio();});
+            } catch(Exception error) {
+                String message=error.getMessage()==null?"Cloud authentication failed.":error.getMessage();
+                runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Cloud sign-in").setMessage(message).setPositiveButton("OK",null).show());
+            }
+        }).start();
+    }
+
+    private void queueCloudJob() {
+        String[] types={"Research","Script draft","Storyboard","Quality review"};
+        String[] keys={"research","script","storyboard","quality_review"};
+        new AlertDialog.Builder(this).setTitle("Choose cloud task").setItems(types,(dialog,which)->{
+            EditText prompt=new EditText(this);prompt.setMinLines(3);prompt.setHint("Describe the idea or task…");prompt.setTextColor(text);prompt.setHintTextColor(muted);
+            new AlertDialog.Builder(this).setTitle(types[which]).setView(prompt).setNegativeButton("Cancel",null).setPositiveButton("Enqueue",(d,w)->{
+                String value=prompt.getText().toString().trim();if(value.isEmpty()){Toast.makeText(this,"Task description is required.",Toast.LENGTH_LONG).show();return;}
+                Toast.makeText(this,"Sending job to secure cloud queue…",Toast.LENGTH_SHORT).show();
+                new Thread(()->{
+                    try {org.json.JSONObject result=cloud.enqueue(keys[which],value);
+                        runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Cloud job queued").setMessage(result.toString()).setPositiveButton("OK",null).show());
+                    } catch(Exception error) {String message=error.getMessage()==null?"Job enqueue failed.":error.getMessage();
+                        runOnUiThread(()->new AlertDialog.Builder(this).setTitle("Cloud queue unavailable").setMessage(message).setPositiveButton("OK",null).show());}
+                }).start();
+            }).show();
+        }).show();
     }
 
     private void showCapsule() {
