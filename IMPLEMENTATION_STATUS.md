@@ -6,7 +6,7 @@ Updated: 2026-12-30
 - Main dashboard, local idea list, local task queue, 40-video launch tracker, and manually entered YouTube/Facebook performance snapshots exist.
 - Private local video capsule catalog added. It can import finished MP4/MOV/WebM/M4V files through Android's document picker, count assets toward a 4,000-video target, and report local file sizes.
 - The local capsule is not a 4,000-video cloud storage service. Actual cloud capacity, durable storage, and automatic video generation remain separate infrastructure work.
-- Supabase cloud studio login and authenticated job enqueue client added. It embeds only the project's public publishable key; auth sessions are encrypted using Android Keystore. The Android build is pending CI verification at the time of this status.
+- Supabase cloud studio login and authenticated job enqueue client added. It embeds only the project's public publishable key; auth sessions are encrypted using Android Keystore. CI passed for the sign-in and job-queue UI commit; automatic refresh-token handling is in a newer commit awaiting CI.
 - Social account connection and live posting are intentionally deferred to the final phase.
 
 ## Supabase project audit
