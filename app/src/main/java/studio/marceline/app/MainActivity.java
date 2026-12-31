@@ -148,6 +148,61 @@ Cloud job queue endpoint is ready. Text-generation/render workers are not yet co
         }).show();
     }
 
+    private void showProductionJournal() {
+        root.removeAllViews();
+        root.addView(label("PERSISTENT PRODUCTION JOURNAL",22,accent,true));
+        root.addView(button("← Back to studio",this::buildDashboard));
+        try {
+            root.addView(card("JOB COUNTS",
+                "Queued: "+productionJournal.count(PersistentProductionJournal.JobState.QUEUED)+
+                " • Running: "+productionJournal.count(PersistentProductionJournal.JobState.RUNNING)+
+                "\nRetry waiting: "+productionJournal.count(PersistentProductionJournal.JobState.RETRY_WAIT)+
+                " • Complete: "+productionJournal.count(PersistentProductionJournal.JobState.COMPLETE)+
+                "\nFailed: "+productionJournal.count(PersistentProductionJournal.JobState.FAILED)+
+                " • Cancelled: "+productionJournal.count(PersistentProductionJournal.JobState.CANCELLED)));
+            root.addView(button("+ Create local production job",this::createJournalJob));
+            root.addView(button("Claim next job",this::claimJournalJob));
+            for(PersistentProductionJournal.Job job:productionJournal.list()) {
+                root.addView(card(job.type+" • "+job.state,
+                    "ID: "+job.id+"\nAttempts: "+job.attempts+" / 3\nCheckpoint: "+job.checkpoint+
+                    "\nPrompt: "+job.prompt+"\nError: "+job.error));
+                if(job.state==PersistentProductionJournal.JobState.RUNNING) {
+                    root.addView(button("Mark task finished • "+job.id.substring(0,8),()->finishJournalJob(job.id,true)));
+                    root.addView(button("Report task failure • "+job.id.substring(0,8),()->finishJournalJob(job.id,false)));
+                }
+            }
+            root.addView(label("This is persistent task tracking only. No AI provider, renderer, or cloud worker executes these jobs yet; task completion does not add a video to the capsule.",13,muted,false));
+        } catch(Exception e) {
+            root.addView(label("Journal error: "+e.getMessage(),14,muted,false));
+        }
+        setContentView(root);
+    }
+
+    private void createJournalJob() {
+        EditText prompt=new EditText(this);prompt.setMinLines(3);prompt.setHint("Describe a research, script, storyboard, or production task");prompt.setTextColor(text);prompt.setHintTextColor(muted);
+        new AlertDialog.Builder(this).setTitle("New local job").setView(prompt).setNegativeButton("Cancel",null)
+            .setPositiveButton("Add",(d,w)->{
+                String value=prompt.getText().toString().trim();if(value.isEmpty())return;
+                try {String key=java.util.UUID.randomUUID().toString();
+                    productionJournal.enqueue(key,"creator_task",value);
+                    Toast.makeText(this,"Saved job to persistent journal.",Toast.LENGTH_SHORT).show();showProductionJournal();
+                } catch(Exception e){Toast.makeText(this,"Could not save job: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+            }).show();
+    }
+
+    private void claimJournalJob() {
+        try {PersistentProductionJournal.Job job=productionJournal.claimNext();
+            Toast.makeText(this,job==null?"No eligible jobs.":"Claimed job "+job.id.substring(0,8)+" • attempt "+job.attempts,Toast.LENGTH_LONG).show();
+            showProductionJournal();
+        } catch(Exception e){Toast.makeText(this,"Could not claim job: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+    }
+
+    private void finishJournalJob(String id,boolean success) {
+        try {productionJournal.finish(id,success,success?"":"Manually reported failure");
+            showProductionJournal();
+        } catch(Exception e){Toast.makeText(this,"Could not update job: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+    }
+
     private void showCapsule() {
         root.removeAllViews();
         java.util.List<File> videos=capsule.listVideos();
