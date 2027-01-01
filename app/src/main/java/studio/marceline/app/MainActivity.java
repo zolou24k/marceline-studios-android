@@ -538,7 +538,7 @@ public class MainActivity extends Activity {
         EditText model=field("Model name",writer.model(),false);
         EditText key=field("API key (blank keeps the saved one)","",true);
         new AlertDialog.Builder(this).setTitle("AI writer")
-            .setView(form("Any OpenAI-compatible service works, for example a free Groq or Gemini key. The key is encrypted on this phone. Leave this empty to write through BMO.",url,model,key))
+            .setView(form("Any OpenAI-compatible service works, for example a free Groq or Gemini key. The key is encrypted on this phone. For LiteLLM on this phone use http://127.0.0.1:4000/v1 (no key needed). Leave this empty to write through BMO.",url,model,key))
             .setNegativeButton("Cancel",null)
             .setPositiveButton("Save",(d,w)->{
                 String address=url.getText().toString().trim();

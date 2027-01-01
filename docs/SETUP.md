@@ -80,3 +80,10 @@ Channel performance > Sync YouTube. This asks for read-only access to your chann
 
 ## Not built yet
 Facebook view counts, AI-generated footage (scenes are drawn artwork), and a worker for the Supabase cloud queue.
+
+## LiteLLM bridge
+
+`tools/video_idea.py` asks a LiteLLM proxy for a video idea (see the top of the file). In the app, Setup > AI writer accepts the same proxy:
+
+- LiteLLM on this phone (Termux): base URL `http://127.0.0.1:4000/v1`, model `local-free`.
+- LiteLLM on another machine: it must be reachable over `https://`, with a key. Plain HTTP to another machine is refused so keys are not sent unprotected.

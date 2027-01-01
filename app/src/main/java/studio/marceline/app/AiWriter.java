@@ -34,7 +34,8 @@ final class AiWriter {
     }
 
     private boolean hasOwnProvider() {
-        return Http.isAllowed(baseUrl()) && !model().isEmpty() && !secrets.get("ai_key").isEmpty();
+        // A server on this phone (LiteLLM in Termux) may run without a key.
+        return Http.isAllowed(baseUrl()) && !model().isEmpty() && (baseUrl().startsWith("http://") || !secrets.get("ai_key").isEmpty());
     }
 
     boolean isConfigured() { return hasOwnProvider() || cloudflare.isConnected() || bmo.isConfigured(); }
