@@ -35,6 +35,14 @@ backgrounds and the library says why.
 If the test says 401, the token is wrong for the account: use the Workers AI token (not the Global API Key),
 copy all of it, and take the Account ID from the same page.
 
+## Animation (optional, costs money)
+1. Sign in at fal.ai, add a small amount of prepaid credit (leave auto top-up off), and create an API key.
+2. In the app: Setup > Animation setup > paste the key and set the monthly limit (default $6.50).
+
+Only the opening of each video is animated: MiniMax H3 Max at 480p, listed at $0.05 a second, so 5 seconds is
+$0.25 and $6.50 is about 26 videos. Check the price on fal.ai before adding money; the app's limit is counted
+from that listed price. Untested with a real key: try one video and compare with your fal.ai balance.
+
 ## Research
 The Research screen reads titles (not videos) from BMO's discovery feeds and from YouTube, then the AI writer
 notes hook techniques. For BMO's video and community feeds, set `BMO_RESEARCH_FEED_URLS` on its backend.

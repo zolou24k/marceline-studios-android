@@ -120,4 +120,13 @@ public class StudioLogicTest {
     @Test public void bmoResearchTitlesAreRead() throws Exception {
         assertEquals(Arrays.asList("BMO: It's here"), Research.bmoTitles("{\"items\":[{\"title\":\"It&#39;s here\"},{\"title\":\"\"}]}"));
     }
+
+    @Test public void animationNeverPassesTheMonthlyLimit() {
+        assertEquals(5, Fal.seconds(2_000));
+        assertEquals(7, Fal.seconds(6_100));
+        assertEquals(0, Fal.seconds(9_000));
+        assertTrue(Fal.fits(625, 25, 650));
+        assertFalse(Fal.fits(626, 25, 650));
+        assertFalse(Fal.fits(0, 25, 0));
+    }
 }

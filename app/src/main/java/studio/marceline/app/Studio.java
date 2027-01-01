@@ -54,10 +54,25 @@ final class Studio {
             for (long m : millis) total += m;
             progress.at("render");
             File out = new File(work, "video.mp4");
+            // Animate the opening only: it decides whether people keep watching, and it keeps the cost low.
+            File clip = null;
+            Fal fal = new Fal(context);
+            int seconds = Fal.seconds(millis.get(0));
+            if (paint && fal.isConnected() && seconds > 0) {
+                progress.at("animation");
+                try {
+                    File moving = new File(work, "opening.mp4");
+                    fal.animate(pictures.get(0), script.scenes.get(0).visual, seconds, moving);
+                    clip = moving;
+                    pictureNote += ", animated opening";
+                } catch (Exception error) {
+                    pictureNote += ". No animation: " + error.getMessage();
+                }
+            }
             List<WordCaptions> captions = new ArrayList<>();
             for (int i = 0; i < script.scenes.size(); i++)
                 captions.add(new WordCaptions(script.scenes.get(i).narration, millis.get(i)));
-            VideoComposer.compose(context, pictures, captions, millis, voice, out);
+            VideoComposer.compose(context, pictures, clip, captions, millis, voice, out);
             progress.at("quality check");
             VideoInspector.check(out, total);
             progress.at("library");

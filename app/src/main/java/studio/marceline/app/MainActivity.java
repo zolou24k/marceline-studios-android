@@ -164,7 +164,13 @@ public class MainActivity extends Activity {
                 toast("Copied "+AppSignature.sha1(this));
             }));
             if (i==1) root.addView(button("Connect YouTube",this::connectYouTube));
-            if (i==2) root.addView(button("Cloudflare setup",this::cloudflareSettings));
+            if (i==2) {
+                root.addView(button("Cloudflare setup",this::cloudflareSettings));
+                Fal fal=new Fal(this);
+                root.addView(card("ANIMATION (optional, paid)",fal.isConnected()?"On. "+dollars(fal.spentCents())+" of "+dollars(fal.limitCents())+" used this month."
+                    :"fal.ai moves the opening picture of each video. About $0.25 a video; you set a monthly limit."));
+                root.addView(button("Animation setup",this::falSettings));
+            }
             if (i==3) { root.addView(button("AI writer setup",this::aiSettings)); root.addView(button("Connect to BMO",this::bmoSettings)); }
             if (i==4) root.addView(button("Facebook Page setup",this::facebookSettings));
         }
@@ -197,6 +203,28 @@ public class MainActivity extends Activity {
             });
         if(cloudflare.isConnected()) dialog.setNeutralButton("Disconnect",(d,w)->{
             try { cloudflare.disconnect(); } catch(Exception e) { toast(e.getMessage()); }
+            showSetup();
+        });
+        dialog.show();
+    }
+
+    private static String dollars(int cents) { return String.format(java.util.Locale.US,"$%.2f",cents/100.0); }
+
+    private void falSettings() {
+        Fal fal=new Fal(this);
+        EditText key=field("fal.ai API key (blank keeps the saved one)","",true);
+        EditText limit=field("Monthly limit in dollars",String.format(java.util.Locale.US,"%.2f",fal.limitCents()/100.0),false);
+        limit.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle("AI animation")
+            .setView(form("This spends your fal.ai credit: $0.25 to $0.40 per video. The app stops at your monthly limit. Needs Cloudflare working too.",key,limit))
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Save",(d,w)->{
+                try { fal.save(key.getText().toString(),(int)Math.round(Double.parseDouble(limit.getText().toString().trim())*100)); showSetup(); }
+                catch(NumberFormatException e) { toast("Type the limit as a number, like 6.50"); }
+                catch(Exception e) { toast(e.getMessage()); }
+            });
+        if(fal.isConnected()) dialog.setNeutralButton("Turn off",(d,w)->{
+            try { fal.disconnect(); } catch(Exception e) { toast(e.getMessage()); }
             showSetup();
         });
         dialog.show();

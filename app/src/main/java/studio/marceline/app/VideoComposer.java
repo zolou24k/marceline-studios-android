@@ -10,6 +10,7 @@ import androidx.media3.common.MimeTypes;
 import androidx.media3.effect.BitmapOverlay;
 import androidx.media3.effect.MatrixTransformation;
 import androidx.media3.effect.OverlayEffect;
+import androidx.media3.effect.Presentation;
 import androidx.media3.transformer.Composition;
 import androidx.media3.transformer.EditedMediaItem;
 import androidx.media3.transformer.EditedMediaItemSequence;
@@ -53,9 +54,18 @@ final class SlowCamera implements MatrixTransformation {
 final class VideoComposer {
     private VideoComposer() {}
 
-    static void compose(Context context, List<File> pictures, List<? extends BitmapOverlay> captions, List<Long> millis, File voice, File out) throws Exception {
+    static void compose(Context context, List<File> pictures, File opening, List<? extends BitmapOverlay> captions, List<Long> millis, File voice, File out) throws Exception {
         List<EditedMediaItem> video = new ArrayList<>();
         for (int i = 0; i < pictures.size(); i++) {
+            if (i == 0 && opening != null) {
+                MediaItem moving = new MediaItem.Builder().setUri(Uri.fromFile(opening))
+                        .setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder().setEndPositionMs(millis.get(0)).build())
+                        .build();
+                video.add(new EditedMediaItem.Builder(moving).setRemoveAudio(true).setEffects(new Effects(ImmutableList.of(), ImmutableList.of(
+                        Presentation.createForWidthAndHeight(FrameRenderer.WIDTH, FrameRenderer.HEIGHT, Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP),
+                        new OverlayEffect(ImmutableList.of(captions.get(0)))))).build());
+                continue;
+            }
             MediaItem item = new MediaItem.Builder().setUri(Uri.fromFile(pictures.get(i))).setImageDurationMs(millis.get(i)).build();
             Effects motion = new Effects(ImmutableList.of(), ImmutableList.of(
                     new SlowCamera(millis.get(i) * 1000, i),
