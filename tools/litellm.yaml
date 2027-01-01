@@ -1,0 +1,7 @@
+# A free model running on your own computer through Ollama (ollama pull llama3.2).
+model_list:
+  - model_name: local-free
+    litellm_params:
+      model: ollama/llama3.2
+      api_base: http://localhost:11434
+# Add more entries with the same model_name to spread requests, or new names to choose between them.

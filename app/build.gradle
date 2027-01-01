@@ -1,5 +1,8 @@
 plugins { id 'com.android.application' }
 
+def keystorePath = System.getenv('MARCELINE_KEYSTORE_FILE')
+def buildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
 android {
     namespace 'studio.marceline.app'
     compileSdk 35
@@ -7,7 +10,36 @@ android {
         applicationId 'studio.marceline.app'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '0.1.0'
+        versionCode 1 + buildNumber
+        versionName "0.3.${buildNumber}"
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
+    signingConfigs {
+        if (keystorePath) {
+            owner {
+                storeFile file(keystorePath)
+                storePassword System.getenv('MARCELINE_KEYSTORE_PASSWORD')
+                keyAlias 'marceline'
+                keyPassword System.getenv('MARCELINE_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (keystorePath) signingConfig signingConfigs.owner
+        }
+    }
+    packaging { resources { excludes += 'META-INF/DEPENDENCIES' } }
+}
+
+dependencies {
+    implementation 'androidx.work:work-runtime:2.9.1'
+    implementation 'androidx.media3:media3-common:1.5.1'
+    implementation 'androidx.media3:media3-transformer:1.5.1'
+    implementation 'androidx.media3:media3-effect:1.5.1'
+    implementation 'com.google.android.gms:play-services-auth:21.3.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
 }

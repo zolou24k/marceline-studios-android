@@ -84,7 +84,7 @@ public final class SupabaseStudioClient {
         JSONObject session=getSession();
         if(session==null) return "Not signed in to cloud studio.";
         JSONObject user=session.optJSONObject("user");
-        return "Cloud session active\\n"+(user==null?"Signed-in user":user.optString("email","Signed-in user"))+"\\nAccess token stored encrypted with Android Keystore.";
+        return "Cloud session active\n"+(user==null?"Signed-in user":user.optString("email","Signed-in user"))+"\nAccess token stored encrypted with Android Keystore.";
     }
 
     private JSONObject request(String path,String method,JSONObject body,String bearer) throws Exception {

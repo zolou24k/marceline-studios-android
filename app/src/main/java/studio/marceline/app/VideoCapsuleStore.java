@@ -73,10 +73,31 @@ public final class VideoCapsuleStore {
         }
         String importedHash = sha256(destination);
         for (File existing : current) {
-            if (sha256(existing).equals(importedHash)) {
+            if (existing.length() == destination.length() && sha256(existing).equals(importedHash)) {
                 destination.delete();
                 throw new IOException("This video is already in the capsule (duplicate SHA-256 asset).");
             }
+        }
+        return destination;
+    }
+
+    /** Moves a finished render into the capsule, refusing exact duplicates. */
+    public File adopt(File rendered, String title) throws IOException {
+        List<File> current = listVideos();
+        if (current.size() >= TARGET_CAPACITY) throw new IOException("Capsule reached its 4,000-video target.");
+        String hash = sha256(rendered);
+        for (File existing : current) {
+            if (existing.length() == rendered.length() && sha256(existing).equals(hash))
+                throw new IOException("This video is already in the capsule.");
+        }
+        String base = sanitize(title);
+        File destination = new File(directory, base + ".mp4");
+        for (int n = 2; destination.exists(); n++) destination = new File(directory, base + "_" + n + ".mp4");
+        try {
+            java.nio.file.Files.move(rendered.toPath(), destination.toPath());
+        } catch (IOException error) {
+            destination.delete();
+            throw error;
         }
         return destination;
     }
