@@ -35,6 +35,14 @@ backgrounds and the library says why.
 If the test says 401, the token is wrong for the account: use the Workers AI token (not the Global API Key),
 copy all of it, and take the Account ID from the same page.
 
+## Free sources and switching
+Pictures: Cloudflare, then AI Horde, then drawn art. AI Horde needs no account; volunteers' computers make the
+pictures, so it can be slow, and each of their models has its own licence. Writing: your own provider, Cloudflare,
+then BMO. A source that fails or runs out rests and the next takes over.
+
+Moving opening (optional): create a free API key at open.bigmodel.cn and add it under Setup > Free video key.
+Signing up may not be possible from every country. Untested with a real key.
+
 ## Animation (optional, costs money)
 1. Sign in at fal.ai, add a small amount of prepaid credit (leave auto top-up off), and create an API key.
 2. In the app: Setup > Animation setup > paste the key and set the monthly limit (default $6.50).

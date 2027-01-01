@@ -166,6 +166,10 @@ public class MainActivity extends Activity {
             if (i==1) root.addView(button("Connect YouTube",this::connectYouTube));
             if (i==2) {
                 root.addView(button("Cloudflare setup",this::cloudflareSettings));
+                CogVideo free=new CogVideo(this);
+                root.addView(card("FREE SOURCES (switch by themselves)","Pictures: Cloudflare, then AI Horde (no account), then drawn art."
+                    +"\nMoving opening: "+(free.isConnected()?"CogVideo, free.":"add a free CogVideo key to turn on.")));
+                root.addView(button("Free video key",this::cogSettings));
                 Fal fal=new Fal(this);
                 root.addView(card("ANIMATION (optional, paid)",fal.isConnected()?"On. "+dollars(fal.spentCents())+" of "+dollars(fal.limitCents())+" used this month."
                     :"fal.ai moves the opening picture of each video. About $0.25 a video; you set a monthly limit."));
@@ -196,7 +200,7 @@ public class MainActivity extends Activity {
                 toast("Testing…");
                 new Thread(()->{
                     File test=new File(getCacheDir(),"cloudflare_test.png");
-                    try { cloudflare.picture("a purple bat flying past a full moon",test); cloudflare.markVerified(); runOnUiThread(()->{message("Cloudflare works","A test picture was made.");showSetup();}); }
+                    try { cloudflare.picture("a purple bat flying past a full moon",test); cloudflare.markVerified(); Rest.wake(this,"cloudflare"); Rest.wake(this,"cloudflare_text"); runOnUiThread(()->{message("Cloudflare works","A test picture was made.");showSetup();}); }
                     catch(Exception e) { runOnUiThread(()->message("Cloudflare did not accept that",Cloudflare.explain(e.getMessage()))); }
                     finally { test.delete(); }
                 }).start();
@@ -209,6 +213,18 @@ public class MainActivity extends Activity {
     }
 
     private static String dollars(int cents) { return String.format(java.util.Locale.US,"$%.2f",cents/100.0); }
+
+    private void cogSettings() {
+        CogVideo free=new CogVideo(this);
+        EditText key=field("bigmodel.cn API key (blank removes it)","",true);
+        new AlertDialog.Builder(this).setTitle("Free video (CogVideoX-Flash)")
+            .setView(form("A free model from Zhipu, on its China-side site open.bigmodel.cn. Your picture and its description are sent there.",key))
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Save",(d,w)->{
+                try { free.save(key.getText().toString()); Rest.wake(this,"cogvideo"); showSetup(); }
+                catch(Exception e) { toast(e.getMessage()); }
+            }).show();
+    }
 
     private void falSettings() {
         Fal fal=new Fal(this);

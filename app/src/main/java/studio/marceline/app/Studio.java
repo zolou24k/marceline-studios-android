@@ -22,23 +22,15 @@ final class Studio {
         try {
             progress.at("pictures");
             List<File> pictures = new ArrayList<>();
-            Cloudflare cloudflare = new Cloudflare(context);
-            String pictureNote = cloudflare.isConnected() ? "AI pictures" : "Drawn backgrounds (Cloudflare not set up)";
-            boolean paint = cloudflare.isConnected();
+            Pictures painter = new Pictures(context);
+            boolean paintedOpening = false;
             for (int i = 0; i < script.scenes.size(); i++) {
                 File picture = new File(work, "scene" + i + ".png");
-                if (paint) {
-                    try {
-                        cloudflare.picture(script.scenes.get(i).visual, picture);
-                    } catch (Exception error) {
-                        // Finish with drawn art, and say why in the library.
-                        paint = false;
-                        pictureNote = "AI pictures failed: " + error.getMessage();
-                    }
-                }
-                if (!paint) FrameRenderer.background(script, i, picture);
+                boolean painted = painter.paint(script, i, picture);
+                if (i == 0) paintedOpening = painted;
                 pictures.add(picture);
             }
+            String pictureNote = painter.note();
             progress.at("voice");
             List<File> lines = new ArrayList<>();
             try (Narrator narrator = new Narrator(context)) {
@@ -56,23 +48,46 @@ final class Studio {
             File out = new File(work, "video.mp4");
             // Animate the opening only: it decides whether people keep watching, and it keeps the cost low.
             File clip = null;
-            Fal fal = new Fal(context);
-            int seconds = Fal.seconds(millis.get(0));
-            if (paint && fal.isConnected() && seconds > 0) {
-                progress.at("animation");
-                try {
-                    File moving = new File(work, "opening.mp4");
-                    fal.animate(pictures.get(0), script.scenes.get(0).visual, seconds, moving);
-                    clip = moving;
-                    pictureNote += ", animated opening";
-                } catch (Exception error) {
-                    pictureNote += ". No animation: " + error.getMessage();
+            if (paintedOpening) {
+                File moving = new File(work, "opening.mp4");
+                CogVideo free = new CogVideo(context);
+                if (free.isConnected() && millis.get(0) <= 5000 && !Rest.resting(context, "cogvideo")) {
+                    progress.at("animation");
+                    try {
+                        free.animate(pictures.get(0), script.scenes.get(0).visual, moving);
+                        clip = moving;
+                        pictureNote += ", opening animated by CogVideo";
+                    } catch (Exception error) {
+                        Rest.rest(context, "cogvideo", error.getMessage());
+                        pictureNote += ". CogVideo: " + error.getMessage();
+                    }
+                }
+                // Paid, and only if the owner saved a fal.ai key.
+                Fal fal = new Fal(context);
+                int seconds = Fal.seconds(millis.get(0));
+                if (clip == null && fal.isConnected() && seconds > 0) {
+                    progress.at("animation");
+                    try {
+                        fal.animate(pictures.get(0), script.scenes.get(0).visual, seconds, moving);
+                        clip = moving;
+                        pictureNote += ", opening animated by fal.ai";
+                    } catch (Exception error) {
+                        pictureNote += ". fal.ai: " + error.getMessage();
+                    }
                 }
             }
-            List<WordCaptions> captions = new ArrayList<>();
-            for (int i = 0; i < script.scenes.size(); i++)
-                captions.add(new WordCaptions(script.scenes.get(i).narration, millis.get(i)));
-            VideoComposer.compose(context, pictures, clip, captions, millis, voice, out);
+            try {
+                VideoComposer.compose(context, pictures, clip, captions, millis, voice, out);
+            } catch (Exception error) {
+                if (clip == null) throw error;
+                // A clip that will not join must not cost the whole video.
+                out.delete();
+                pictureNote += ". The moving clip could not be joined.";
+                List<WordCaptions> again = new ArrayList<>();
+                for (int i = 0; i < script.scenes.size(); i++)
+                    again.add(new WordCaptions(script.scenes.get(i).narration, millis.get(i)));
+                VideoComposer.compose(context, pictures, null, again, millis, voice, out);
+            }
             progress.at("quality check");
             VideoInspector.check(out, total);
             progress.at("library");

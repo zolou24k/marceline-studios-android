@@ -23,6 +23,8 @@ public class ProductionDeviceTest {
         assertTrue(video.length() > 10000);
         assertEquals("pictures;voice;render;quality check;library;", stages.toString());
         assertEquals(script.title, Library.info(video).getString("title"));
+        // Shows in the build log which picture source answered on the test device.
+        android.util.Log.i("MarcelineTest", Library.info(video).optString("pictures"));
         // The picture must actually move within a scene.
         android.media.MediaMetadataRetriever media = new android.media.MediaMetadataRetriever();
         media.setDataSource(video.getAbsolutePath());

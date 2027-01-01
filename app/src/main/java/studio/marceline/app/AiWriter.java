@@ -46,8 +46,31 @@ final class AiWriter {
         return "AI writer: not set up";
     }
 
+    /** Tries each writer in turn, so one running out does not stop the studio. */
     String complete(String system, String user) throws Exception {
-        if (hasOwnProvider()) {
+        Exception last = null;
+        String[] names = {"writer", "cloudflare_text", "bmo"};
+        boolean[] ready = {hasOwnProvider(), cloudflare.isConnected(), bmo.isConfigured()};
+        for (int pass = 0; pass < 2; pass++) {
+            for (int i = 0; i < names.length; i++) {
+                // Resting writers get one more try only when nobody else could answer.
+                if (!ready[i] || (pass == 0) == Rest.resting(context, names[i])) continue;
+                try {
+                    String answer = i == 0 ? own(system, user) : i == 1 ? cloudflare.complete(system, user) : bmo.complete(system, user);
+                    Rest.wake(context, names[i]);
+                    return answer;
+                } catch (Exception error) {
+                    last = error;
+                    Rest.rest(context, names[i], error.getMessage());
+                }
+            }
+            if (last != null) break;
+        }
+        if (last != null) throw last;
+        throw new IllegalStateException("Set up Cloudflare, an AI writer or BMO first.");
+    }
+
+    private String own(String system, String user) throws Exception {
             JSONObject body = new JSONObject()
                     .put("model", model())
                     .put("temperature", 0.8)
@@ -56,10 +79,6 @@ final class AiWriter {
                             .put(new JSONObject().put("role", "user").put("content", user)));
             String response = Http.request("POST", baseUrl() + "/chat/completions", secrets.get("ai_key"), body.toString());
             return new JSONObject(response).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
-        }
-        if (cloudflare.isConnected()) return cloudflare.complete(system, user);
-        if (bmo.isConfigured()) return bmo.complete(system, user);
-        throw new IllegalStateException("Set up Cloudflare, an AI writer or BMO first.");
     }
 
     ScriptPackage writeScript(String idea) throws Exception {

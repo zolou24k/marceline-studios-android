@@ -129,4 +129,9 @@ public class StudioLogicTest {
         assertFalse(Fal.fits(626, 25, 650));
         assertFalse(Fal.fits(0, 25, 0));
     }
+
+    @Test public void usedUpSourcesRestLongerThanHiccups() {
+        assertTrue(Rest.howLong("HTTP 429") > Rest.howLong("HTTP 401"));
+        assertTrue(Rest.howLong("HTTP 401") > Rest.howLong("connection reset"));
+    }
 }
