@@ -12,12 +12,14 @@ import java.util.Set;
 final class ScriptPackage {
     static final String SYSTEM_PROMPT =
             "You write original short vertical videos (30 to 60 seconds) with a strong first-line hook. "
-            + "Reply with JSON only: {\"title\":string,\"description\":string,\"tags\":[string],"
+            + "Reply with JSON only: {\"hooks\":[string],\"title\":string,\"description\":string,\"tags\":[string],"
             + "\"scenes\":[{\"caption\":string,\"narration\":string,\"visual\":string}]}. "
             + "Each visual describes one picture for an image generator: who, doing what, where, camera angle. "
             + "Repeat the main character's full look in every visual, because each picture is made on its own. "
             + "Use only original characters; if the idea names a character from a show, film or game, invent a new one instead. "
-            + "Open with a surprising first line and keep sentences short. "
+            + "First write 5 different hooks of at most 12 words: a strange fact about the hero, a danger already happening, "
+            + "an impossible choice, a secret, a bold question. Make the strongest one the first scene's narration. "
+            + "Never start with greetings or 'once upon a time'. Never promise something the video does not show. Keep sentences short. "
             + "Use 4 to 7 scenes. Captions are at most 60 characters. Each narration is 1 or 2 spoken sentences. "
             + "Do not quote or imitate other creators, songs or films. No promises of profit.";
 

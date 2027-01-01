@@ -108,7 +108,7 @@ public class MainActivity extends Activity {
         root.addView(channelSummaryCard());
         section("MORE");
         tiles(button("Setup", this::showSetup), button("Simple task list", this::showQueue));
-        root.addView(button("Cloud studio account", this::cloudStudio));
+        tiles(button("Research", this::showResearch), button("Cloud studio account", this::cloudStudio));
         root.addView(label("Android build "+versionName(),12,muted,false));
         setContentView(scroll);
     }
@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
         return new String[][]{
             {"Permanent signing key", signed?"This build is signed with your key.":"Add the two secrets on GitHub, build again, then install that build. YouTube sign-in needs it.", signed?"yes":"no"},
             {"YouTube", YouTube.connected(this)?"Connected. Uploads are "+YouTube.privacy(this)+".":"Sign in and choose who can see uploads.", YouTube.connected(this)?"yes":"no"},
-            {"AI pictures (Cloudflare, free daily allowance)", new Cloudflare(this).isConnected()?"Saved. Each scene gets its own AI picture.":"Without this, videos use plain drawn backgrounds.", new Cloudflare(this).isConnected()?"yes":"no"},
+            {"AI pictures (Cloudflare, free daily allowance)", new Cloudflare(this).verified()?"Working. Each scene gets its own AI picture.":"Without this, videos use plain drawn backgrounds.", new Cloudflare(this).verified()?"yes":"no"},
             {"AI writer", writer.isConfigured()?writer.describe():"Cloudflare covers this too. Or paste a key, or connect BMO. Without it your own words are read aloud.", writer.isConfigured()?"yes":"no"},
             {"Facebook Page", facebook.isConnected()?"Saved: "+(facebook.pageName().isEmpty()?facebook.pageId():facebook.pageName()):"Paste your Page ID and Page access token.", facebook.isConnected()?"yes":"no"},
         };
@@ -190,8 +190,8 @@ public class MainActivity extends Activity {
                 toast("Testing…");
                 new Thread(()->{
                     File test=new File(getCacheDir(),"cloudflare_test.png");
-                    try { cloudflare.picture("a purple bat flying past a full moon",test); runOnUiThread(()->{message("Cloudflare works","A test picture was made.");showSetup();}); }
-                    catch(Exception e) { runOnUiThread(()->message("Cloudflare did not accept that",String.valueOf(e.getMessage()))); }
+                    try { cloudflare.picture("a purple bat flying past a full moon",test); cloudflare.markVerified(); runOnUiThread(()->{message("Cloudflare works","A test picture was made.");showSetup();}); }
+                    catch(Exception e) { runOnUiThread(()->message("Cloudflare did not accept that",Cloudflare.explain(e.getMessage()))); }
                     finally { test.delete(); }
                 }).start();
             });
@@ -510,9 +510,14 @@ public class MainActivity extends Activity {
         String note=new AiWriter(this).isConfigured()?"The AI writer turns this into a script."
             :"No AI writer yet: your own words are read aloud, one sentence per scene. Type a few sentences.";
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(36,12,36,0);
-        box.addView(label(note,13,muted,false));box.addView(idea);box.addView(money);
-        new AlertDialog.Builder(this).setTitle("Make a video").setView(box).setNegativeButton("Cancel",null)
+        android.widget.Spinner style=choice(Looks.STYLES,Looks.style(this)), genre=choice(Looks.GENRES,Looks.genre(this));
+        box.addView(label(note,13,muted,false));box.addView(idea);
+        box.addView(label("Picture style",12,muted,false));box.addView(style);
+        box.addView(label("Story genre",12,muted,false));box.addView(genre);box.addView(money);
+        ScrollView holder=new ScrollView(this);holder.addView(box);
+        new AlertDialog.Builder(this).setTitle("Make a video").setView(holder).setNegativeButton("Cancel",null)
             .setPositiveButton("Make it",(d,w)->{
+                Looks.save(this,style.getSelectedItemPosition(),genre.getSelectedItemPosition());
                 String value=idea.getText().toString().trim();if(value.isEmpty()) return;
                 try {
                     String key=(money.isChecked()?Lanes.FACEBOOK_KEY:"")+java.util.UUID.randomUUID();
@@ -522,6 +527,29 @@ public class MainActivity extends Activity {
                     toast("Making your video. Tap Refresh to follow it.");
                 } catch(Exception e) { toast(e.getMessage()); }
             }).show();
+    }
+
+    private android.widget.Spinner choice(String[] values,int selected) {
+        android.widget.Spinner s=new android.widget.Spinner(this);
+        s.setAdapter(new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,values));
+        s.setSelection(selected);
+        return s;
+    }
+
+    private void showResearch() {
+        setContentView(screen());
+        root.addView(label("RESEARCH",22,accent,true));
+        root.addView(button("← Back to studio",this::buildDashboard));
+        root.addView(button("Research now",()->{
+            toast("Researching…");
+            new Thread(()->{
+                String problems=Research.refresh(this);
+                runOnUiThread(()->{ if(isFinishing()||isDestroyed()) return; showResearch(); if(!problems.isEmpty()) message("Some sources were not reached",problems); });
+            }).start();
+        }));
+        root.addView(card("HOW IT WORKS","Reads titles only, from BMO when connected and YouTube's most viewed recent shorts when YouTube numbers are connected (Google Trends otherwise). The AI writer turns them into hook techniques for its own stories."));
+        if(!Research.notes(this).isEmpty()) root.addView(card("WHAT IT LEARNED",Research.notes(this)));
+        if(!Research.titles(this).isEmpty()) root.addView(card("TITLES IT READ",Research.titles(this)));
     }
 
     private android.widget.CheckBox check(String value,boolean on) {

@@ -13,7 +13,7 @@ import org.junit.runner.RunWith;
 public class ScreensDeviceTest {
     @Test public void everyScreenOpens() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            for (String name : new String[]{"Video library", "View idea desk", "Production jobs", "Simple task list", "Setup"}) {
+            for (String name : new String[]{"Video library", "View idea desk", "Production jobs", "Simple task list", "Setup", "Research"}) {
                 scenario.onActivity(a -> tap(a.getWindow().getDecorView(), name));
                 scenario.onActivity(a -> tap(a.getWindow().getDecorView(), "← Back to studio"));
             }

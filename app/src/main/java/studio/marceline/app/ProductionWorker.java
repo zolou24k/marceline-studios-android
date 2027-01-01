@@ -68,6 +68,8 @@ public final class ProductionWorker extends Worker {
         AiWriter writer = new AiWriter(context);
         PersistentProductionJournal.Job job = journal.claimNext("video");
         String wanted = Autopilot.enabled(context) ? wantedLane(context) : null;
+        // Once a day, look at what is doing well before writing.
+        if ((job != null || wanted != null) && writer.isConfigured() && Research.stale(context)) Research.refresh(context);
         if (job == null && wanted != null) {
             addAutomaticJob(context, journal, writer, wanted);
             job = journal.claimNext("video");
@@ -111,7 +113,7 @@ public final class ProductionWorker extends Worker {
             Autopilot.note(context, "No unused ideas. Add ideas, or set up the AI writer so I can invent them.");
             return;
         }
-        String idea = writer.newIdea(TrendFeed.fetch(), Library.titles(context));
+        String idea = writer.newIdea(java.util.Arrays.asList(Research.notes(context), Looks.GENRES[Looks.genre(context)] + " story"), Library.titles(context));
         journal.enqueue("idea:" + idea, "video", idea);
     }
 }

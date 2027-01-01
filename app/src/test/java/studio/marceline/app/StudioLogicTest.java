@@ -110,4 +110,14 @@ public class StudioLogicTest {
         assertEquals(0, Words.at(groups, 0f));
         assertEquals(groups.size() - 1, Words.at(groups, 1.2f));
     }
+
+    @Test public void pastedTokensAreTidiedAndRefusalsExplained() {
+        assertEquals("abc_123", Cloudflare.cleanToken(" Bearer abc_123\n"));
+        assertEquals("abc", Cloudflare.cleanToken("Authorization: Bearer \"abc\""));
+        assertTrue(Cloudflare.explain("Server returned HTTP 401: x").contains("Workers AI"));
+    }
+
+    @Test public void bmoResearchTitlesAreRead() throws Exception {
+        assertEquals(Arrays.asList("BMO: It's here"), Research.bmoTitles("{\"items\":[{\"title\":\"It&#39;s here\"},{\"title\":\"\"}]}"));
+    }
 }

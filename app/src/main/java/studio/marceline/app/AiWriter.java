@@ -15,12 +15,14 @@ final class AiWriter {
     private final SecretStore secrets;
     private final BmoSharedBrainClient bmo;
     private final Cloudflare cloudflare;
+    private final Context context;
 
     AiWriter(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences("marceline_ai", Context.MODE_PRIVATE);
         secrets = new SecretStore(context);
         bmo = new BmoSharedBrainClient(context);
         cloudflare = new Cloudflare(context);
+        this.context = context.getApplicationContext();
     }
 
     String baseUrl() { return prefs.getString("base_url", ""); }
@@ -66,7 +68,10 @@ final class AiWriter {
 
     ScriptPackage writeScript(String idea, String lane) throws Exception {
         boolean money = Lanes.FACEBOOK.equals(lane);
-        ScriptPackage script = ScriptPackage.parse(complete(ScriptPackage.SYSTEM_PROMPT + (money ? Lanes.MONEY_RULES : ""),
+        String notes = Research.notes(context);
+        ScriptPackage script = ScriptPackage.parse(complete(ScriptPackage.SYSTEM_PROMPT
+                + (money ? Lanes.MONEY_RULES : " Genre: " + Looks.GENRES[Looks.genre(context)] + ". Tell one story with a problem, a twist and a payoff.")
+                + (notes.isEmpty() ? "" : " Techniques seen in popular videos lately (use your own words): " + notes),
                 "Write the video for this idea:\n" + idea));
         return money ? Lanes.withDisclaimer(script) : script;
     }
@@ -80,7 +85,7 @@ final class AiWriter {
     String newIdea(List<String> trends, List<String> recentTitles) throws Exception {
         String answer = complete(
                 "You plan original short vertical videos. Reply with one video idea as a single plain sentence. No lists, no quotes.",
-                "Current public search trends (inspiration only, do not copy anyone's work): " + trends
+                "Genre and techniques (inspiration only, do not copy anyone's work): " + trends
                         + "\nAlready made, do not repeat: " + recentTitles
                         + "\nAvoid tragedies, politics, medical claims and named private people.");
         return answer.trim().replaceAll("[\\r\\n]+", " ");

@@ -33,6 +33,11 @@ public final class BmoSharedBrainClient {
         return Http.request("GET", getBaseUrl() + "/health", null, null);
     }
 
+    /** BMO's public trend, video and community feed titles. */
+    public String research() throws Exception {
+        return Http.request("GET", getBaseUrl() + "/api/v1/creator/research/discover?limit=30", secrets.get("bmo_token"), null);
+    }
+
     public String complete(String system, String user) throws Exception {
         JSONObject body = new JSONObject()
                 .put("task", "text")

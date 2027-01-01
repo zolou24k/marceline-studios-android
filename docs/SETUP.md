@@ -32,6 +32,13 @@ backgrounds and the library says why.
 - **Own key:** AI writer setup. Base URL, model name and key of any OpenAI-compatible service.
 - **BMO:** start BMO's backend with `BMO_AGENCY_API_TOKEN` set and a text provider configured, then Connect to BMO.
 
+If the test says 401, the token is wrong for the account: use the Workers AI token (not the Global API Key),
+copy all of it, and take the Account ID from the same page.
+
+## Research
+The Research screen reads titles (not videos) from BMO's discovery feeds and from YouTube, then the AI writer
+notes hook techniques. For BMO's video and community feeds, set `BMO_RESEARCH_FEED_URLS` on its backend.
+
 ## 4. Voice
 The app uses the phone's text-to-speech (Android settings > Text-to-speech output).
 
