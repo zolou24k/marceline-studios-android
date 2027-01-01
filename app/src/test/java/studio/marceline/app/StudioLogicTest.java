@@ -134,4 +134,12 @@ public class StudioLogicTest {
         assertTrue(Rest.howLong("HTTP 429") > Rest.howLong("HTTP 401"));
         assertTrue(Rest.howLong("HTTP 401") > Rest.howLong("connection reset"));
     }
+
+    @Test public void aShortIdeaStillGetsSeveralScenes() {
+        ScriptPackage story = Storyboard.plan("a video about a robot who finds a map", "Mystery");
+        assertEquals(5, story.scenes.size());
+        assertEquals("A robot who finds a map.", story.scenes.get(1).narration);
+        assertTrue(story.editorialProblems().isEmpty());
+        assertEquals(3, Storyboard.plan("One. Two. Three.", "Comedy").scenes.size());
+    }
 }

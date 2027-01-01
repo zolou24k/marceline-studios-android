@@ -14,6 +14,14 @@ import org.junit.runner.RunWith;
 /** Runs the real production line on an emulator or phone: pictures, speech, render, QC, library. */
 @RunWith(AndroidJUnit4.class)
 public class ProductionDeviceTest {
+    @Test public void aOneLineIdeaRendersAsSeveralScenes() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        ScriptPackage script = Storyboard.plan("a robot who finds a map", "Mystery");
+        File video = Studio.produce(context, script, stage -> {});
+        assertTrue(video.length() > 10000);
+        android.util.Log.i("MarcelineTest", "story: " + Library.info(video).optString("pictures"));
+    }
+
     @Test public void makesARealVideo() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         ScriptPackage script = ScriptPackage.fromText(

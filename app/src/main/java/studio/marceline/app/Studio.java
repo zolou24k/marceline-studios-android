@@ -76,6 +76,9 @@ final class Studio {
                     }
                 }
             }
+            List<WordCaptions> captions = new ArrayList<>();
+            for (int i = 0; i < script.scenes.size(); i++)
+                captions.add(new WordCaptions(script.scenes.get(i).narration, millis.get(i)));
             try {
                 VideoComposer.compose(context, pictures, clip, captions, millis, voice, out);
             } catch (Exception error) {
@@ -89,7 +92,7 @@ final class Studio {
                 VideoComposer.compose(context, pictures, null, again, millis, voice, out);
             }
             progress.at("quality check");
-            VideoInspector.check(out, total);
+            VideoInspector.check(out, millis);
             progress.at("library");
             File stored = new VideoCapsuleStore(context).adopt(out, script.title);
             Library.describe(stored, script);

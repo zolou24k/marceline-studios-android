@@ -5,12 +5,14 @@ import android.graphics.Matrix;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
+import androidx.media3.common.Effect;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.effect.BitmapOverlay;
 import androidx.media3.effect.MatrixTransformation;
 import androidx.media3.effect.OverlayEffect;
 import androidx.media3.effect.Presentation;
+import androidx.media3.effect.RgbMatrix;
 import androidx.media3.transformer.Composition;
 import androidx.media3.transformer.EditedMediaItem;
 import androidx.media3.transformer.EditedMediaItemSequence;
@@ -45,8 +47,21 @@ final class SlowCamera implements MatrixTransformation {
         if (durationUs > 4_000_000 && t > 0.5f) scale += 0.18f;
         Matrix matrix = new Matrix();
         matrix.postScale(scale, scale);
-        matrix.postTranslate(drift * (t - 0.5f), 0);
+        // Every third scene tilts up or down instead of panning sideways.
+        if (index % 3 == 2) matrix.postTranslate(0, drift * (t - 0.5f));
+        else matrix.postTranslate(drift * (t - 0.5f), 0);
         return matrix;
+    }
+}
+
+/** Each new scene comes up out of the dark for a quarter second, a soft transition between shots. */
+final class SceneFade implements RgbMatrix {
+    private long startUs = -1;
+
+    @Override public float[] getMatrix(long presentationTimeUs, boolean useHdr) {
+        if (startUs < 0 || presentationTimeUs < startUs) startUs = presentationTimeUs;
+        float light = Math.min(1f, 0.25f + 0.75f * (presentationTimeUs - startUs) / 250_000f);
+        return new float[]{light, 0, 0, 0, 0, light, 0, 0, 0, 0, light, 0, 0, 0, 0, 1};
     }
 }
 
@@ -67,9 +82,12 @@ final class VideoComposer {
                 continue;
             }
             MediaItem item = new MediaItem.Builder().setUri(Uri.fromFile(pictures.get(i))).setImageDurationMs(millis.get(i)).build();
-            Effects motion = new Effects(ImmutableList.of(), ImmutableList.of(
-                    new SlowCamera(millis.get(i) * 1000, i),
-                    new OverlayEffect(ImmutableList.of(captions.get(i)))));
+            List<Effect> picture = new ArrayList<>();
+            picture.add(new SlowCamera(millis.get(i) * 1000, i));
+            // The first scene stays bright: it is the hook and the thumbnail.
+            if (i > 0) picture.add(new SceneFade());
+            picture.add(new OverlayEffect(ImmutableList.of(captions.get(i))));
+            Effects motion = new Effects(ImmutableList.of(), ImmutableList.copyOf(picture));
             video.add(new EditedMediaItem.Builder(item).setFrameRate(30).setDurationUs(millis.get(i) * 1000)
                     .setEffects(motion).build());
         }

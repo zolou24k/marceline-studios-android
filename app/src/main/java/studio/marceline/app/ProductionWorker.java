@@ -80,7 +80,8 @@ public final class ProductionWorker extends Worker {
             ScriptPackage script;
             journal.checkpoint(job.id, "script");
             if (writer.isConfigured()) script = writer.writeScript(job.prompt, lane);
-            else script = ScriptPackage.fromText(job.prompt);
+            else if (Lanes.FACEBOOK.equals(lane)) script = ScriptPackage.fromText(job.prompt);
+            else script = Storyboard.plan(job.prompt, Looks.GENRES[Looks.genre(context)]);
             if (Lanes.FACEBOOK.equals(lane) && script.offlineDraft) script = Lanes.withDisclaimer(script);
             final String id = job.id;
             File video = Studio.produce(context, script, stage -> journal.checkpoint(id, stage));
