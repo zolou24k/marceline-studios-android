@@ -44,7 +44,7 @@ final class Horde {
 
     static void picture(String prompt, File out, long waitMillis) throws Exception {
         JSONObject body = new JSONObject().put("prompt", ScriptPackage.shorten(prompt, 900))
-                .put("params", new JSONObject().put("width", 448).put("height", 768).put("steps", 20).put("n", 1))
+                .put("params", new JSONObject().put("width", 384).put("height", 640).put("steps", 16).put("n", 1))
                 .put("nsfw", false).put("censor_nsfw", true).put("r2", true);
         String id = call("POST", API + "async", body.toString()).getString("id");
         long stopAt = System.currentTimeMillis() + waitMillis;
